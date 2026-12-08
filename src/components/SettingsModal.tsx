@@ -1,43 +1,39 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+  Check,
+  Minus,
+  Plus,
+  Trash2,
+  Vibrate,
+  X,
+} from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, ScrollView, Text as RNText, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ASR_MODELS } from '../asr/models';
-import type { AppTheme } from '../theme/themes';
-import {
-  FONT_FAMILY,
-  LINE_SPACING_MULTIPLIER,
-  RADIUS,
-  THEME_LIST,
-} from '../theme/themes';
-import type { AppSettings, LineSpacingPreset } from '../types';
-import {
-  triggerActionHaptic,
-  triggerKeywordAlertHaptic,
-  triggerSelectionHaptic,
-} from '../utils/haptics';
-import { toPersianDigits } from '../utils/persian';
-import {
-  ShadButton,
-  ShadCard,
-  ShadInput,
-  ShadSeparator,
-  ShadSheetHeader,
-} from './ui/Primitives';
+
+import { ASR_MODELS } from '@/asr/models';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { ListGroup } from '@/components/ui/list-group';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Section } from '@/components/ui/section';
+import { Segmented } from '@/components/ui/segmented';
+import { FullSheet } from '@/components/ui/sheet';
+import { Switch } from '@/components/ui/switch';
+import { Text } from '@/components/ui/text';
+import { confirmDialog } from '@/lib/dialog';
+import { CONTENT, LINE_SPACING_MULTIPLIER, THEME_LIST } from '@/lib/theme';
+import { useThemeColors } from '@/lib/theme-context';
+import { cn } from '@/lib/utils';
+import type { AppSettings, LineSpacingPreset } from '@/types';
+import { triggerKeywordAlertHaptic } from '@/utils/haptics';
+import { toPersianDigits } from '@/utils/persian';
 
 interface Props {
   visible: boolean;
   settings: AppSettings;
-  theme: AppTheme;
   modelReady: boolean;
   modelSource: 'asset' | 'file' | null;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -45,37 +41,37 @@ interface Props {
   onClose: () => void;
 }
 
-const LINE_SPACING_OPTIONS: Array<{ id: LineSpacingPreset; label: string }> = [
-  { id: 'compact', label: 'فشرده' },
-  { id: 'comfortable', label: 'راحت' },
-  { id: 'spacious', label: 'خیلی باز' },
+const LINE_SPACING_SEGMENTS: Array<{ value: LineSpacingPreset; label: string }> = [
+  { value: 'compact', label: 'فشرده' },
+  { value: 'comfortable', label: 'راحت' },
+  { value: 'spacious', label: 'خیلی باز' },
 ];
 
 export const SettingsModal: React.FC<Props> = ({
   visible,
   settings,
-  theme,
   modelReady,
   modelSource,
   onUpdateSettings,
   onDeleteLocalModel,
   onClose,
 }) => {
-  const [newKeyword, setNewKeyword] = useState('');
-  const [newPhrase, setNewPhrase] = useState('');
+  const colors = useThemeColors();
+  const [newKeyword, setNewKeyword] = React.useState('');
+  const [newPhrase, setNewPhrase] = React.useState('');
 
   const addKeyword = () => {
     const kw = newKeyword.trim();
     if (!kw) return;
     if (!settings.keywords.includes(kw)) {
-      triggerSelectionHaptic();
+      void Haptics.selectionAsync();
       onUpdateSettings({ keywords: [...settings.keywords, kw] });
     }
     setNewKeyword('');
   };
 
   const removeKeyword = (kw: string) => {
-    triggerSelectionHaptic();
+    void Haptics.selectionAsync();
     onUpdateSettings({
       keywords: settings.keywords.filter((item) => item !== kw),
     });
@@ -84,7 +80,7 @@ export const SettingsModal: React.FC<Props> = ({
   const addPhrase = () => {
     const phrase = newPhrase.trim();
     if (!phrase) return;
-    triggerSelectionHaptic();
+    void Haptics.selectionAsync();
     onUpdateSettings({
       quickPhrases: [phrase, ...settings.quickPhrases],
     });
@@ -92,688 +88,442 @@ export const SettingsModal: React.FC<Props> = ({
   };
 
   const removePhrase = (index: number) => {
-    triggerSelectionHaptic();
+    void Haptics.selectionAsync();
     onUpdateSettings({
       quickPhrases: settings.quickPhrases.filter((_, i) => i !== index),
     });
   };
 
-  const confirmDeleteModel = () => {
-    Alert.alert(
-      'حذف فایل‌های مدل دانلودشده',
-      'فایل‌های مدل از حافظه گوشی پاک می‌شوند و برای استفاده مجدد باید دوباره دانلود شوند.',
-      [
-        { text: 'انصراف', style: 'cancel' },
-        {
-          text: 'حذف مدل',
-          style: 'destructive',
-          onPress: onDeleteLocalModel,
-        },
-      ]
-    );
+  const handleDeleteModel = async () => {
+    const confirmed = await confirmDialog({
+      title: 'حذف فایل‌های مدل دانلودشده',
+      message:
+        'فایل‌های مدل از حافظه گوشی پاک می‌شوند و برای استفاده مجدد باید دوباره دانلود شوند.',
+      confirmLabel: 'حذف مدل',
+      cancelLabel: 'انصراف',
+      tone: 'destructive',
+      icon: Trash2,
+    });
+    if (confirmed) {
+      onDeleteLocalModel();
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-        <ShadSheetHeader
-          theme={theme}
-          title="تنظیمات و دسترس‌پذیری"
-          onClose={onClose}
-        />
+    <FullSheet open={visible} onClose={onClose}>
+      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+        <ScreenHeader title="تنظیمات و دسترس‌پذیری" onBack={onClose} />
 
         <ScrollView
-          contentContainerStyle={styles.content}
+          className="flex-1"
+          contentContainerClassName="px-5 pb-12"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* 1. Theme */}
-          <SectionHeading theme={theme} title="ظاهر و کنتراست" />
-          <View style={styles.themeGrid}>
-            {THEME_LIST.map((t) => {
-              const selected = settings.theme === t.id;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    onUpdateSettings({ theme: t.id });
-                  }}
-                  style={[
-                    styles.themeCard,
-                    {
-                      backgroundColor: t.bg,
-                      borderColor: selected ? theme.fg : t.border,
-                      borderWidth: selected ? 2 : 1,
-                    },
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                >
-                  <View style={styles.themeSwatchRow}>
-                    <View
-                      style={[
-                        styles.themeSwatchDot,
-                        { backgroundColor: t.primary },
-                      ]}
-                    />
-                    {selected ? (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={18}
-                        color={t.fg}
-                      />
-                    ) : null}
-                  </View>
-                  <Text
-                    style={{
-                      color: t.fg,
-                      fontFamily: FONT_FAMILY.semiBold,
-                      fontSize: 13.5,
-                      textAlign: 'right',
-                    }}
-                  >
-                    {t.shortNameFa}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* 2. Typography */}
-          <SectionHeading theme={theme} title="خوانایی زیرنویس" />
-          <ShadCard theme={theme}>
-            <View style={styles.stepperRow}>
-              <ShadButton
-                theme={theme}
-                variant="outline"
-                size="sm"
-                icon="remove"
-                label="کوچک‌تر"
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  onUpdateSettings({
-                    fontSize: Math.max(18, settings.fontSize - 2),
-                  });
-                }}
-                style={styles.flex}
-              />
-              <Text
-                style={[
-                  styles.fontSizeValue,
-                  { color: theme.fg, fontFamily: FONT_FAMILY.bold },
-                ]}
-              >
-                {toPersianDigits(settings.fontSize)}
-              </Text>
-              <ShadButton
-                theme={theme}
-                variant="default"
-                size="sm"
-                icon="add"
-                label="بزرگ‌تر"
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  onUpdateSettings({
-                    fontSize: Math.min(56, settings.fontSize + 2),
-                  });
-                }}
-                style={styles.flex}
-              />
-            </View>
-
-            <View
-              style={[
-                styles.segmentedTrack,
-                { backgroundColor: theme.secondary, borderColor: theme.border },
-              ]}
-            >
-              {LINE_SPACING_OPTIONS.map((opt) => {
-                const active = settings.lineSpacing === opt.id;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      onUpdateSettings({ lineSpacing: opt.id });
-                    }}
-                    style={[
-                      styles.segmentedTab,
-                      active && {
-                        backgroundColor: theme.bg,
-                        borderColor: theme.border,
-                        borderWidth: StyleSheet.hairlineWidth,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: active ? theme.fg : theme.mutedFg,
-                        fontFamily: active
-                          ? FONT_FAMILY.semiBold
-                          : FONT_FAMILY.regular,
-                        fontSize: 13,
+          <View className={CONTENT}>
+            {/* 1. Theme */}
+            <Section title="ظاهر و کنتراست" className="mt-2">
+              <View className="flex-row gap-2.5">
+                {THEME_LIST.map((t) => {
+                  const selected = settings.theme === t.id;
+                  return (
+                    <Pressable
+                      key={t.id}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        onUpdateSettings({ theme: t.id });
                       }}
+                      style={{
+                        backgroundColor: t.background,
+                        borderColor: selected ? colors.primary : t.border,
+                        borderWidth: selected ? 2 : 1,
+                      }}
+                      className="flex-1 gap-3.5 rounded-xl p-3.5"
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
                     >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View
-              style={[
-                styles.previewBox,
-                { backgroundColor: theme.bg, borderColor: theme.border },
-              ]}
-            >
-              <Text
-                style={{
-                  color: theme.fg,
-                  fontSize: Math.min(34, settings.fontSize),
-                  lineHeight: Math.round(
-                    Math.min(34, settings.fontSize) *
-                      LINE_SPACING_MULTIPLIER[settings.lineSpacing]
-                  ),
-                  fontFamily: FONT_FAMILY.medium,
-                  textAlign: 'right',
-                  writingDirection: 'rtl',
-                }}
-              >
-                سلام، نوبت شما شماره دوازده است.
-              </Text>
-            </View>
-          </ShadCard>
-
-          {/* 3. Keyword Alerts */}
-          <SectionHeading theme={theme} title="هشدار نام و کلمات کلیدی" />
-          <ShadCard theme={theme}>
-            <Text
-              style={[
-                styles.helperText,
-                { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-              ]}
-            >
-              نام خود یا کلمات مهم را اضافه کنید تا هنگام شنیده شدن با لرزش ویژه
-              و نور حاشیه صفحه به شما اطلاع داده شود.
-            </Text>
-
-            <View style={styles.addRow}>
-              <ShadInput
-                theme={theme}
-                value={newKeyword}
-                onChangeText={setNewKeyword}
-                onSubmitEditing={addKeyword}
-                placeholder="مثلاً نام شما یا «نوبت»..."
-                containerStyle={styles.flex}
-              />
-              <ShadButton
-                theme={theme}
-                variant="default"
-                size="icon"
-                icon="add"
-                onPress={addKeyword}
-                style={styles.squareAddBtn}
-                accessibilityLabel="افزودن کلمه کلیدی"
-              />
-            </View>
-
-            <View style={styles.chipsWrap}>
-              {settings.keywords.map((kw) => (
-                <Pressable
-                  key={kw}
-                  onPress={() => removeKeyword(kw)}
-                  style={[
-                    styles.kwChip,
-                    { backgroundColor: theme.keywordBg },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`حذف کلمه کلیدی ${kw}`}
-                >
-                  <Text
-                    style={{
-                      color: theme.keywordFg,
-                      fontFamily: FONT_FAMILY.semiBold,
-                      fontSize: 13.5,
-                    }}
-                  >
-                    {kw}
-                  </Text>
-                  <Ionicons name="close" size={14} color={theme.keywordFg} />
-                </Pressable>
-              ))}
-            </View>
-
-            <ShadSeparator theme={theme} />
-
-            <SettingToggleRow
-              label="لرزش ویژه کلمه کلیدی"
-              value={settings.keywordVibration}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ keywordVibration: v })}
-            />
-            <SettingToggleRow
-              label="فلش بصری حاشیه صفحه"
-              value={settings.keywordScreenFlash}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ keywordScreenFlash: v })}
-            />
-
-            <ShadButton
-              theme={theme}
-              variant="outline"
-              size="sm"
-              icon="notifications-outline"
-              label="آزمایش لرزش هشدار"
-              onPress={() => triggerKeywordAlertHaptic()}
-              fullWidth
-            />
-          </ShadCard>
-
-          {/* 4. Comfort & Privacy */}
-          <SectionHeading theme={theme} title="آسایش و حریم خصوصی" />
-          <ShadCard theme={theme}>
-            <SettingToggleRow
-              label="لرزش ملایم هنگام شروع صحبت"
-              value={settings.speechStartHaptic}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ speechStartHaptic: v })}
-            />
-            <ShadSeparator theme={theme} />
-            <SettingToggleRow
-              label="روشن نگه داشتن صفحه هنگام شنیدن"
-              value={settings.keepScreenAwake}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ keepScreenAwake: v })}
-            />
-            <ShadSeparator theme={theme} />
-            <SettingToggleRow
-              label="حالت ناشناس (ذخیره نکردن تاریخچه)"
-              value={settings.incognitoMode}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ incognitoMode: v })}
-            />
-            <ShadSeparator theme={theme} />
-            <SettingToggleRow
-              label="کاهش انیمیشن‌ها"
-              value={settings.reducedMotion}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ reducedMotion: v })}
-            />
-            <ShadSeparator theme={theme} />
-            <SettingToggleRow
-              label="شروع خودکار شنیدن با باز کردن برنامه"
-              value={settings.autoStartListening}
-              theme={theme}
-              onValueChange={(v) => onUpdateSettings({ autoStartListening: v })}
-            />
-          </ShadCard>
-
-          {/* 5. Quick Phrases */}
-          <SectionHeading theme={theme} title="جملات آماده پاسخ" />
-          <ShadCard theme={theme}>
-            <View style={styles.addRow}>
-              <ShadInput
-                theme={theme}
-                value={newPhrase}
-                onChangeText={setNewPhrase}
-                onSubmitEditing={addPhrase}
-                placeholder="جمله پرکاربرد جدید..."
-                containerStyle={styles.flex}
-              />
-              <ShadButton
-                theme={theme}
-                variant="default"
-                size="icon"
-                icon="add"
-                onPress={addPhrase}
-                style={styles.squareAddBtn}
-                accessibilityLabel="افزودن جمله آماده"
-              />
-            </View>
-
-            {settings.quickPhrases.map((phrase, idx) => (
-              <View key={`${idx}-${phrase}`}>
-                {idx > 0 ? <ShadSeparator theme={theme} /> : null}
-                <View style={styles.phraseRow}>
-                  <Text
-                    style={[
-                      styles.phraseText,
-                      { color: theme.fg, fontFamily: FONT_FAMILY.regular },
-                    ]}
-                  >
-                    {phrase}
-                  </Text>
-                  <Pressable
-                    onPress={() => removePhrase(idx)}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="حذف جمله آماده"
-                  >
-                    <Ionicons
-                      name="trash-outline"
-                      size={17}
-                      color={theme.mutedFg}
-                    />
-                  </Pressable>
-                </View>
-              </View>
-            ))}
-          </ShadCard>
-
-          {/* 6. Offline ASR Model */}
-          <SectionHeading theme={theme} title="موتور آفلاین گفتار" />
-          <ShadCard theme={theme}>
-            {ASR_MODELS.map((m, idx) => {
-              const active = settings.selectedModelId === m.id;
-              return (
-                <View key={m.id}>
-                  {idx > 0 ? (
-                    <ShadSeparator theme={theme} style={{ marginVertical: 10 }} />
-                  ) : null}
-                  <View style={{ opacity: m.comingSoon ? 0.55 : 1, gap: 4 }}>
-                    <View style={styles.modelHeader}>
-                      <Text
+                      <View className="flex-row items-center justify-between">
+                        <View
+                          className="h-5 w-5 rounded-full"
+                          style={{ backgroundColor: t.primary }}
+                        />
+                        {selected ? (
+                          <View
+                            className="h-5 w-5 items-center justify-center rounded-full"
+                            style={{ backgroundColor: t.primary }}
+                          >
+                            <Check
+                              size={12}
+                              color={t.primaryForeground}
+                              strokeWidth={3}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                      <RNText
                         style={{
-                          color: theme.fg,
-                          fontFamily: FONT_FAMILY.semiBold,
-                          fontSize: 14.5,
-                          textAlign: 'right',
-                          flex: 1,
+                          fontFamily: 'IRANYekanX',
+                          fontWeight: '600',
+                          fontSize: 13,
+                          color: t.foreground,
+                          textAlign: 'left',
                         }}
                       >
-                        {m.nameFa}
-                      </Text>
-                      {active && modelReady ? (
-                        <Text
-                          style={{
-                            color: theme.success,
-                            fontFamily: FONT_FAMILY.medium,
-                            fontSize: 12,
-                          }}
-                        >
-                          {modelSource === 'asset' ? 'داخلی' : 'نصب‌شده'}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <Text
-                      style={{
-                        color: theme.mutedFg,
-                        fontFamily: FONT_FAMILY.regular,
-                        fontSize: 12.5,
-                        lineHeight: 20,
-                        textAlign: 'right',
-                        writingDirection: 'rtl',
+                        {t.shortNameFa}
+                      </RNText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Section>
+
+            {/* 2. Typography */}
+            <Section title="خوانایی زیرنویس">
+              <Card className="gap-4">
+                <View className="flex-row items-center justify-between gap-3">
+                  <Text className="text-sm font-medium">اندازه متن</Text>
+                  <View className="flex-row items-center gap-3">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="کوچک‌تر کردن متن"
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        onUpdateSettings({
+                          fontSize: Math.max(18, settings.fontSize - 2),
+                        });
                       }}
+                      className="h-10 w-10 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
                     >
-                      {m.descriptionFa}
+                      <Minus size={18} color={colors.foreground} strokeWidth={2} />
+                    </Pressable>
+                    <Text className="min-w-9 text-center text-lg font-bold">
+                      {toPersianDigits(settings.fontSize)}
                     </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="بزرگ‌تر کردن متن"
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        onUpdateSettings({
+                          fontSize: Math.min(56, settings.fontSize + 2),
+                        });
+                      }}
+                      className="h-10 w-10 items-center justify-center rounded-full bg-primary active:opacity-80"
+                    >
+                      <Plus
+                        size={18}
+                        color={colors.primaryForeground}
+                        strokeWidth={2.2}
+                      />
+                    </Pressable>
                   </View>
                 </View>
-              );
-            })}
 
-            <ShadSeparator theme={theme} />
+                <Segmented
+                  value={settings.lineSpacing}
+                  onChange={(lineSpacing) => onUpdateSettings({ lineSpacing })}
+                  segments={LINE_SPACING_SEGMENTS}
+                />
 
-            <View
-              style={[
-                styles.segmentedTrack,
-                { backgroundColor: theme.secondary, borderColor: theme.border },
-              ]}
-            >
-              <Pressable
-                onPress={() => {
-                  triggerActionHaptic();
-                  onUpdateSettings({ decodingMethod: 'greedy_search' });
-                }}
-                style={[
-                  styles.segmentedTab,
-                  settings.decodingMethod === 'greedy_search' && {
-                    backgroundColor: theme.bg,
-                    borderColor: theme.border,
-                    borderWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color:
-                      settings.decodingMethod === 'greedy_search'
-                        ? theme.fg
-                        : theme.mutedFg,
-                    fontFamily:
-                      settings.decodingMethod === 'greedy_search'
-                        ? FONT_FAMILY.semiBold
-                        : FONT_FAMILY.regular,
-                    fontSize: 13,
-                  }}
-                >
-                  سریع‌تر
+                <View className="rounded-lg border border-border bg-background p-3.5">
+                  <RNText
+                    style={{
+                      width: '100%',
+                      fontFamily: 'IRANYekanX',
+                      fontWeight: '500',
+                      color: colors.foreground,
+                      fontSize: Math.min(34, settings.fontSize),
+                      lineHeight: Math.round(
+                        Math.min(34, settings.fontSize) *
+                          LINE_SPACING_MULTIPLIER[settings.lineSpacing],
+                      ),
+                      textAlign: 'left',
+                    }}
+                  >
+                    سلام، نوبت شما شماره دوازده است.
+                  </RNText>
+                </View>
+              </Card>
+            </Section>
+
+            {/* 3. Keyword Alerts */}
+            <Section title="هشدار نام و کلمات کلیدی">
+              <Card className="gap-3.5">
+                <Text variant="muted" className="text-xs leading-5">
+                  نام خود یا کلمات مهم را اضافه کنید تا هنگام شنیده شدن با لرزش
+                  ویژه و نور حاشیه صفحه به شما اطلاع داده شود.
                 </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  triggerActionHaptic();
-                  onUpdateSettings({ decodingMethod: 'modified_beam_search' });
-                }}
-                style={[
-                  styles.segmentedTab,
-                  settings.decodingMethod === 'modified_beam_search' && {
-                    backgroundColor: theme.bg,
-                    borderColor: theme.border,
-                    borderWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color:
-                      settings.decodingMethod === 'modified_beam_search'
-                        ? theme.fg
-                        : theme.mutedFg,
-                    fontFamily:
-                      settings.decodingMethod === 'modified_beam_search'
-                        ? FONT_FAMILY.semiBold
-                        : FONT_FAMILY.regular,
-                    fontSize: 13,
-                  }}
-                >
-                  دقیق‌تر (Beam)
-                </Text>
-              </Pressable>
-            </View>
 
-            {modelReady && modelSource === 'file' ? (
-              <ShadButton
-                theme={theme}
-                variant="outline"
-                size="sm"
-                icon="trash-outline"
-                label="حذف فایل مدل دانلودشده"
-                onPress={confirmDeleteModel}
-                fullWidth
-              />
-            ) : null}
-          </ShadCard>
+                <View className="flex-row items-center gap-2">
+                  <Input
+                    value={newKeyword}
+                    onChangeText={setNewKeyword}
+                    onSubmitEditing={addKeyword}
+                    placeholder="مثلاً نام شما یا «نوبت»..."
+                    containerClassName="flex-1"
+                  />
+                  <Button
+                    size="icon"
+                    className="h-12 w-12 rounded-lg"
+                    onPress={addKeyword}
+                    accessibilityLabel="افزودن کلمه کلیدی"
+                  >
+                    <Plus
+                      size={20}
+                      color={colors.primaryForeground}
+                      strokeWidth={2.2}
+                    />
+                  </Button>
+                </View>
+
+                {settings.keywords.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {settings.keywords.map((kw) => (
+                      <Pressable
+                        key={kw}
+                        onPress={() => removeKeyword(kw)}
+                        style={{ backgroundColor: colors.keywordBg }}
+                        className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:opacity-80"
+                        accessibilityRole="button"
+                        accessibilityLabel={`حذف کلمه کلیدی ${kw}`}
+                      >
+                        <RNText
+                          style={{
+                            fontFamily: 'IRANYekanX',
+                            fontWeight: '600',
+                            fontSize: 13,
+                            color: colors.keywordFg,
+                          }}
+                        >
+                          {kw}
+                        </RNText>
+                        <X size={13} color={colors.keywordFg} strokeWidth={2.5} />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View className="h-px bg-border" />
+
+                <ToggleRow
+                  label="لرزش ویژه کلمه کلیدی"
+                  value={settings.keywordVibration}
+                  onChange={(v) => onUpdateSettings({ keywordVibration: v })}
+                />
+                <ToggleRow
+                  label="فلش بصری حاشیه صفحه"
+                  value={settings.keywordScreenFlash}
+                  onChange={(v) => onUpdateSettings({ keywordScreenFlash: v })}
+                />
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => triggerKeywordAlertHaptic()}
+                >
+                  <Vibrate size={16} color={colors.foreground} strokeWidth={1.85} />
+                  <Text>آزمایش لرزش هشدار</Text>
+                </Button>
+              </Card>
+            </Section>
+
+            {/* 4. Comfort & Privacy */}
+            <Section title="آسایش و حریم خصوصی">
+              <ListGroup>
+                <ToggleRow
+                  padded
+                  label="لرزش ملایم هنگام شروع صحبت"
+                  value={settings.speechStartHaptic}
+                  onChange={(v) => onUpdateSettings({ speechStartHaptic: v })}
+                />
+                <ToggleRow
+                  padded
+                  label="روشن نگه داشتن صفحه هنگام شنیدن"
+                  value={settings.keepScreenAwake}
+                  onChange={(v) => onUpdateSettings({ keepScreenAwake: v })}
+                />
+                <ToggleRow
+                  padded
+                  label="حالت ناشناس (ذخیره نکردن تاریخچه)"
+                  value={settings.incognitoMode}
+                  onChange={(v) => onUpdateSettings({ incognitoMode: v })}
+                />
+                <ToggleRow
+                  padded
+                  label="کاهش انیمیشن‌ها"
+                  value={settings.reducedMotion}
+                  onChange={(v) => onUpdateSettings({ reducedMotion: v })}
+                />
+                <ToggleRow
+                  padded
+                  label="شروع خودکار شنیدن با باز کردن برنامه"
+                  value={settings.autoStartListening}
+                  onChange={(v) => onUpdateSettings({ autoStartListening: v })}
+                />
+              </ListGroup>
+            </Section>
+
+            {/* 5. Quick Phrases */}
+            <Section title="جملات آماده پاسخ">
+              <View className="gap-3">
+                <View className="flex-row items-center gap-2">
+                  <Input
+                    value={newPhrase}
+                    onChangeText={setNewPhrase}
+                    onSubmitEditing={addPhrase}
+                    placeholder="جمله پرکاربرد جدید..."
+                    containerClassName="flex-1"
+                  />
+                  <Button
+                    size="icon"
+                    className="h-12 w-12 rounded-lg"
+                    onPress={addPhrase}
+                    accessibilityLabel="افزودن جمله آماده"
+                  >
+                    <Plus
+                      size={20}
+                      color={colors.primaryForeground}
+                      strokeWidth={2.2}
+                    />
+                  </Button>
+                </View>
+
+                {settings.quickPhrases.length > 0 ? (
+                  <ListGroup>
+                    {settings.quickPhrases.map((phrase, idx) => (
+                      <View
+                        key={`${idx}-${phrase}`}
+                        className="flex-row items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <Text className="flex-1 text-sm">{phrase}</Text>
+                        <Pressable
+                          onPress={() => removePhrase(idx)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel="حذف جمله آماده"
+                          className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-2"
+                        >
+                          <Trash2
+                            size={16}
+                            color={colors.mutedForeground}
+                            strokeWidth={1.85}
+                          />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </ListGroup>
+                ) : null}
+              </View>
+            </Section>
+
+            {/* 6. Offline ASR Model */}
+            <Section title="موتور آفلاین گفتار">
+              <Card className="gap-4">
+                <View className="gap-3">
+                  {ASR_MODELS.map((m, idx) => {
+                    const active = settings.selectedModelId === m.id;
+                    return (
+                      <View key={m.id} className="gap-3">
+                        {idx > 0 ? <View className="h-px bg-border" /> : null}
+                        <View
+                          className={cn(
+                            'gap-1',
+                            m.comingSoon && 'opacity-55',
+                          )}
+                        >
+                          <View className="flex-row items-center justify-between gap-2">
+                            <Text className="flex-1 font-semibold">
+                              {m.nameFa}
+                            </Text>
+                            {active && modelReady ? (
+                              <Badge variant="success">
+                                <Text>
+                                  {modelSource === 'asset'
+                                    ? 'داخلی'
+                                    : 'نصب‌شده'}
+                                </Text>
+                              </Badge>
+                            ) : m.comingSoon ? (
+                              <Badge variant="outline">
+                                <Text>به‌زودی</Text>
+                              </Badge>
+                            ) : null}
+                          </View>
+                          <Text variant="caption" className="leading-5">
+                            {m.descriptionFa}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <View className="h-px bg-border" />
+
+                <View className="gap-2">
+                  <Text variant="caption" className="font-medium">
+                    حالت تشخیص گفتار
+                  </Text>
+                  <Segmented
+                    value={settings.decodingMethod}
+                    onChange={(decodingMethod) =>
+                      onUpdateSettings({ decodingMethod })
+                    }
+                    segments={[
+                      { value: 'greedy_search', label: 'سریع‌تر' },
+                      {
+                        value: 'modified_beam_search',
+                        label: 'دقیق‌تر (Beam)',
+                      },
+                    ]}
+                  />
+                </View>
+
+                {modelReady && modelSource === 'file' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={handleDeleteModel}
+                  >
+                    <Trash2
+                      size={15}
+                      color={colors.destructive}
+                      strokeWidth={1.85}
+                    />
+                    <Text className="text-destructive">
+                      حذف فایل مدل دانلودشده
+                    </Text>
+                  </Button>
+                ) : null}
+              </Card>
+            </Section>
+          </View>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </FullSheet>
   );
 };
 
-const SectionHeading: React.FC<{ theme: AppTheme; title: string }> = ({
-  theme,
-  title,
-}) => (
-  <Text
-    style={[
-      styles.sectionHeading,
-      { color: theme.mutedFg, fontFamily: FONT_FAMILY.medium },
-    ]}
-  >
-    {title}
-  </Text>
-);
-
-interface ToggleProps {
-  label: string;
-  value: boolean;
-  theme: AppTheme;
-  onValueChange: (val: boolean) => void;
-}
-
-const SettingToggleRow: React.FC<ToggleProps> = ({
+function ToggleRow({
   label,
   value,
-  theme,
-  onValueChange,
-}) => (
-  <View style={styles.toggleRow}>
-    <Text
-      style={[
-        styles.toggleLabel,
-        { color: theme.fg, fontFamily: FONT_FAMILY.regular },
-      ]}
+  onChange,
+  padded,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (val: boolean) => void;
+  padded?: boolean;
+}) {
+  return (
+    <View
+      className={cn(
+        'flex-row items-center justify-between gap-3',
+        padded ? 'px-4 py-3.5' : 'py-1',
+      )}
     >
-      {label}
-    </Text>
-    <Switch
-      value={value}
-      onValueChange={(v) => {
-        triggerSelectionHaptic();
-        onValueChange(v);
-      }}
-      trackColor={{ false: theme.muted, true: theme.primary }}
-      thumbColor={value ? theme.primaryFg : theme.fg}
-    />
-  </View>
-);
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  flex: { flex: 1 },
-  content: {
-    padding: 16,
-    paddingBottom: 42,
-    gap: 10,
-  },
-  sectionHeading: {
-    fontSize: 13,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-    marginTop: 10,
-    paddingHorizontal: 2,
-  },
-  themeGrid: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-  },
-  themeCard: {
-    flex: 1,
-    borderRadius: RADIUS.lg,
-    padding: 12,
-    gap: 12,
-  },
-  themeSwatchRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  themeSwatchDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-  },
-  stepperRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 10,
-  },
-  fontSizeValue: {
-    fontSize: 18,
-    minWidth: 36,
-    textAlign: 'center',
-  },
-  segmentedTrack: {
-    flexDirection: 'row-reverse',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: 3,
-    gap: 4,
-  },
-  segmentedTab: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewBox: {
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: 12,
-  },
-  helperText: {
-    fontSize: 13,
-    lineHeight: 21,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  addRow: {
-    flexDirection: 'row-reverse',
-    gap: 8,
-    alignItems: 'center',
-  },
-  squareAddBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: RADIUS.md,
-  },
-  chipsWrap: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  kwChip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-  },
-  toggleRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 38,
-  },
-  toggleLabel: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  phraseRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingVertical: 10,
-  },
-  phraseText: {
-    flex: 1,
-    fontSize: 13.5,
-    lineHeight: 21,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  modelHeader: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-  },
-});
+      <Text className="flex-1 text-sm">{label}</Text>
+      <Switch value={value} onChange={onChange} />
+    </View>
+  );
+}

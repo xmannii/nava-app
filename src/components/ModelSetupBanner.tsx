@@ -1,16 +1,18 @@
-import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import type { ModelDownloadProgress } from '../asr/modelManager';
-import type { AppTheme } from '../theme/themes';
-import { FONT_FAMILY } from '../theme/themes';
-import type { AsrModelSpec } from '../types';
-import { formatBytesFa, toPersianDigits } from '../utils/persian';
-import { ShadButton, ShadCard } from './ui/Primitives';
+import { CloudDownload, Download, X } from 'lucide-react-native';
+import * as React from 'react';
+import { ActivityIndicator, View } from 'react-native';
+
+import type { ModelDownloadProgress } from '@/asr/modelManager';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Text } from '@/components/ui/text';
+import { useThemeColors } from '@/lib/theme-context';
+import type { AsrModelSpec } from '@/types';
+import { formatBytesFa, toPersianDigits } from '@/utils/persian';
 
 interface Props {
   model: AsrModelSpec;
-  theme: AppTheme;
   isDownloading: boolean;
   progress: ModelDownloadProgress | null;
   errorMessage: string | null;
@@ -20,156 +22,70 @@ interface Props {
 
 export const ModelSetupBanner: React.FC<Props> = ({
   model,
-  theme,
   isDownloading,
   progress,
   errorMessage,
   onStartDownload,
   onCancelDownload,
 }) => {
-  const percent = progress ? Math.round(progress.fraction * 100) : 0;
+  const colors = useThemeColors();
+  const fraction = progress ? progress.fraction : 0;
+  const percent = Math.round(fraction * 100);
 
   return (
-    <ShadCard theme={theme} style={styles.card}>
-      <View style={styles.headerRow}>
-        <Ionicons name="cloud-download-outline" size={20} color={theme.fg} />
-        <Text
-          style={[
-            styles.title,
-            { color: theme.fg, fontFamily: FONT_FAMILY.semiBold },
-          ]}
-        >
-          دریافت یک‌باره مدل گفتار آفلاین
-        </Text>
+    <Card className="mx-5 mb-3 gap-3">
+      <View className="flex-row items-center gap-3">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-2">
+          <CloudDownload size={20} color={colors.foreground} strokeWidth={1.85} />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Text variant="title" className="text-base">
+            دریافت یک‌باره مدل گفتار آفلاین
+          </Text>
+          <Text variant="caption">
+            {model.shortNameFa} · {model.approxSizeLabelFa}
+          </Text>
+        </View>
       </View>
 
-      <Text
-        style={[
-          styles.desc,
-          { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-        ]}
-      >
-        مدل «{model.shortNameFa}» ({model.approxSizeLabelFa}) فقط یک بار روی
-        حافظه گوشی ذخیره می‌شود و پس از آن کاملاً بدون اینترنت کار می‌کند.
+      <Text variant="muted" className="text-sm">
+        این مدل فقط یک بار روی حافظه گوشی ذخیره می‌شود و پس از آن کاملاً بدون
+        اینترنت کار می‌کند.
       </Text>
 
       {errorMessage ? (
-        <Text
-          style={[
-            styles.errorText,
-            { color: theme.destructive, fontFamily: FONT_FAMILY.medium },
-          ]}
-        >
-          {errorMessage}
-        </Text>
+        <View className="rounded-lg bg-destructive/15 px-3 py-2">
+          <Text className="text-xs font-medium text-destructive">
+            {errorMessage}
+          </Text>
+        </View>
       ) : null}
 
       {isDownloading ? (
-        <View style={styles.progressWrap}>
-          <View style={[styles.track, { backgroundColor: theme.muted }]}>
-            <View
-              style={[
-                styles.fill,
-                {
-                  backgroundColor: theme.primary,
-                  width: `${Math.max(4, percent)}%`,
-                },
-              ]}
-            />
-          </View>
-          <View style={styles.progressMeta}>
-            <Text
-              style={[
-                styles.percentText,
-                { color: theme.fg, fontFamily: FONT_FAMILY.semiBold },
-              ]}
-            >
+        <View className="gap-3">
+          <Progress value={fraction} />
+          <View className="flex-row items-center justify-between">
+            <Text className="text-sm font-semibold">
               {toPersianDigits(percent)}٪
             </Text>
-            <Text
-              style={[
-                styles.bytesText,
-                { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-              ]}
-            >
+            <Text variant="caption">
               {progress
                 ? `${formatBytesFa(progress.downloadedBytes)} از ${formatBytesFa(progress.totalBytes)}`
                 : 'در حال اتصال...'}
             </Text>
           </View>
-          <ShadButton
-            theme={theme}
-            variant="outline"
-            label="لغو دانلود"
-            loading
-            onPress={onCancelDownload}
-            fullWidth
-          />
+          <Button variant="outline" onPress={onCancelDownload}>
+            <ActivityIndicator size="small" color={colors.foreground} />
+            <Text>لغو دانلود</Text>
+            <X size={16} color={colors.foreground} />
+          </Button>
         </View>
       ) : (
-        <ShadButton
-          theme={theme}
-          variant="default"
-          icon="download-outline"
-          label={`دانلود مدل (${model.approxSizeLabelFa})`}
-          onPress={onStartDownload}
-          fullWidth
-        />
+        <Button onPress={onStartDownload}>
+          <Download size={18} color={colors.primaryForeground} strokeWidth={2} />
+          <Text>دانلود مدل ({model.approxSizeLabelFa})</Text>
+        </Button>
       )}
-    </ShadCard>
+    </Card>
   );
 };
-
-const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: 16,
-    marginTop: 12,
-  },
-  headerRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    flex: 1,
-    fontSize: 15.5,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  desc: {
-    fontSize: 13.5,
-    lineHeight: 22,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  errorText: {
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  progressWrap: {
-    gap: 10,
-  },
-  track: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  progressMeta: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  percentText: {
-    fontSize: 13.5,
-  },
-  bytesText: {
-    fontSize: 12.5,
-    writingDirection: 'rtl',
-  },
-});

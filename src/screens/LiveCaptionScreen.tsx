@@ -1,41 +1,70 @@
-import { Ionicons } from '@expo/vector-icons';
+import { PortalHost } from '@rn-primitives/portal';
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import {
   activateKeepAwakeAsync,
   deactivateKeepAwake,
 } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Bell,
+  Check,
+  FileAudio,
+  History,
+  MessageSquareText,
+  Mic,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+  Type,
+  X,
+} from 'lucide-react-native';
+import * as React from 'react';
 import {
   ActivityIndicator,
   Animated,
   Pressable,
   StyleSheet,
-  Text,
+  Text as RNText,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import type { ModelPathConfig } from 'react-native-sherpa-onnx';
+
 import {
   checkModelAvailability,
   deleteDownloadedModel,
   downloadModel,
   type ModelDownloadProgress,
-} from '../asr/modelManager';
-import { getModelSpec } from '../asr/models';
+} from '@/asr/modelManager';
+import { getModelSpec } from '@/asr/models';
 import {
   getInitialSharedAudio,
   subscribeToSharedAudio,
-} from '../asr/shareIntent';
-import { NavaAsrController } from '../asr/streamingEngine';
-import { AudioLevelMeter } from '../components/AudioLevelMeter';
-import { AudioTranscribeModal } from '../components/AudioTranscribeModal';
-import { CaptionView } from '../components/CaptionView';
-import { HistoryModal } from '../components/HistoryModal';
-import { ModelSetupBanner } from '../components/ModelSetupBanner';
-import { ReplyCardModal } from '../components/ReplyCardModal';
-import { SettingsModal } from '../components/SettingsModal';
-import { ShadButton } from '../components/ui/Primitives';
+} from '@/asr/shareIntent';
+import { NavaAsrController } from '@/asr/streamingEngine';
+import { AudioLevelMeter } from '@/components/AudioLevelMeter';
+import { AudioTranscribeModal } from '@/components/AudioTranscribeModal';
+import { CaptionView } from '@/components/CaptionView';
+import { HistoryModal } from '@/components/HistoryModal';
+import { ModelSetupBanner } from '@/components/ModelSetupBanner';
+import { ReplyCardModal } from '@/components/ReplyCardModal';
+import { SettingsModal } from '@/components/SettingsModal';
+import { Badge } from '@/components/ui/badge';
+import { DialogHost } from '@/components/ui/dialog-host';
+import { HeaderIconButton } from '@/components/ui/screen-header';
+import { Segmented } from '@/components/ui/segmented';
+import { Sheet } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { CONTENT, THEME_LIST } from '@/lib/theme';
+import { NavaThemeProvider, useThemeColors } from '@/lib/theme-context';
+import { cn } from '@/lib/utils';
 import {
   clearAllHistory,
   DEFAULT_SETTINGS,
@@ -44,28 +73,28 @@ import {
   loadSettings,
   saveSettings,
   upsertSession,
-} from '../storage/storage';
-import { FONT_FAMILY, RADIUS, THEME_LIST, THEMES } from '../theme/themes';
+} from '@/storage/storage';
 import type {
   AppSettings,
   AudioMetrics,
   CaptionSegment,
   KeywordAlertEvent,
+  LineSpacingPreset,
   SavedSession,
   SharedAudioIntent,
-} from '../types';
+} from '@/types';
 import {
   triggerActionHaptic,
   triggerKeywordAlertHaptic,
   triggerSelectionHaptic,
   triggerSpeechStartHaptic,
   triggerSuccessHaptic,
-} from '../utils/haptics';
+} from '@/utils/haptics';
 import {
   findMatchedKeywords,
   formatPersianTime,
   toPersianDigits,
-} from '../utils/persian';
+} from '@/utils/persian';
 
 const INITIAL_METRICS: AudioMetrics = {
   level: 0,
@@ -75,56 +104,126 @@ const INITIAL_METRICS: AudioMetrics = {
 
 const KEEP_AWAKE_TAG = 'nava-live-captions';
 
+const LINE_SPACING_SEGMENTS: Array<{ value: LineSpacingPreset; label: string }> = [
+  { value: 'compact', label: 'فشرده' },
+  { value: 'comfortable', label: 'راحت' },
+  { value: 'spacious', label: 'خیلی باز' },
+];
+
 export const LiveCaptionScreen: React.FC = () => {
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settings, setSettings] = React.useState<AppSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = React.useState(false);
 
-  const [history, setHistory] = useState<SavedSession[]>([]);
-  const [segments, setSegments] = useState<CaptionSegment[]>([]);
-  const [partialText, setPartialText] = useState('');
-  const [audioMetrics, setAudioMetrics] =
-    useState<AudioMetrics>(INITIAL_METRICS);
+  const [history, setHistory] = React.useState<SavedSession[]>([]);
 
-  const [modelReady, setModelReady] = useState(false);
-  const [modelSource, setModelSource] = useState<'asset' | 'file' | null>(null);
-  const [modelPathConfig, setModelPathConfig] =
-    useState<ModelPathConfig | null>(null);
-  const [isCheckingModel, setIsCheckingModel] = useState(true);
-  const [isDownloadingModel, setIsDownloadingModel] = useState(false);
-  const [downloadProgress, setDownloadProgress] =
-    useState<ModelDownloadProgress | null>(null);
-  const [modelError, setModelError] = useState<string | null>(null);
+  React.useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      const [loadedSettings, loadedHistory] = await Promise.all([
+        loadSettings(),
+        loadHistory(),
+      ]);
+      if (!mounted) return;
+      setSettings(loadedSettings);
+      setHistory(loadedHistory);
+      setSettingsLoaded(true);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-  const [isListening, setIsListening] = useState(false);
-  const [isStartingEngine, setIsStartingEngine] = useState(false);
-  const [runtimeError, setRuntimeError] = useState<string | null>(null);
-
-  const [keywordAlert, setKeywordAlert] = useState<KeywordAlertEvent | null>(
-    null
+  const handleUpdateSettings = React.useCallback(
+    (patch: Partial<AppSettings>) => {
+      setSettings((prev) => {
+        const next = { ...prev, ...patch };
+        void saveSettings(next);
+        return next;
+      });
+    },
+    [],
   );
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [quickStyleOpen, setQuickStyleOpen] = useState(false);
 
-  // Modals / Sheets
-  const [replyModalVisible, setReplyModalVisible] = useState(false);
-  const [replyInitialText, setReplyInitialText] = useState('');
-  const [audioModalVisible, setAudioModalVisible] = useState(false);
-  const [historyModalVisible, setHistoryModalVisible] = useState(false);
-  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  return (
+    <NavaThemeProvider themeId={settings.theme}>
+      <LiveCaptionWorkspace
+        settings={settings}
+        settingsLoaded={settingsLoaded}
+        history={history}
+        setHistory={setHistory}
+        onUpdateSettings={handleUpdateSettings}
+      />
+      <PortalHost />
+      <DialogHost />
+    </NavaThemeProvider>
+  );
+};
+
+interface WorkspaceProps {
+  settings: AppSettings;
+  settingsLoaded: boolean;
+  history: SavedSession[];
+  setHistory: React.Dispatch<React.SetStateAction<SavedSession[]>>;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+}
+
+const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
+  settings,
+  settingsLoaded,
+  history,
+  setHistory,
+  onUpdateSettings,
+}) => {
+  const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
+
+  const [segments, setSegments] = React.useState<CaptionSegment[]>([]);
+  const [partialText, setPartialText] = React.useState('');
+  const [audioMetrics, setAudioMetrics] =
+    React.useState<AudioMetrics>(INITIAL_METRICS);
+
+  const [modelReady, setModelReady] = React.useState(false);
+  const [modelSource, setModelSource] = React.useState<'asset' | 'file' | null>(
+    null,
+  );
+  const [modelPathConfig, setModelPathConfig] =
+    React.useState<ModelPathConfig | null>(null);
+  const [isCheckingModel, setIsCheckingModel] = React.useState(true);
+  const [isDownloadingModel, setIsDownloadingModel] = React.useState(false);
+  const [downloadProgress, setDownloadProgress] =
+    React.useState<ModelDownloadProgress | null>(null);
+  const [modelError, setModelError] = React.useState<string | null>(null);
+
+  const [isListening, setIsListening] = React.useState(false);
+  const [isStartingEngine, setIsStartingEngine] = React.useState(false);
+  const [runtimeError, setRuntimeError] = React.useState<string | null>(null);
+
+  const [keywordAlert, setKeywordAlert] =
+    React.useState<KeywordAlertEvent | null>(null);
+  const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+  const [quickStyleOpen, setQuickStyleOpen] = React.useState(false);
+
+  // Sheets
+  const [replyModalVisible, setReplyModalVisible] = React.useState(false);
+  const [replyInitialText, setReplyInitialText] = React.useState('');
+  const [audioModalVisible, setAudioModalVisible] = React.useState(false);
+  const [historyModalVisible, setHistoryModalVisible] = React.useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = React.useState(false);
   const [pendingSharedAudio, setPendingSharedAudio] =
-    useState<SharedAudioIntent | null>(null);
+    React.useState<SharedAudioIntent | null>(null);
 
-  const controllerRef = useRef<NavaAsrController | null>(null);
-  const downloadAbortRef = useRef<AbortController | null>(null);
-  const currentSessionIdRef = useRef<string>(`session_${Date.now()}`);
-  const lastKeywordFireRef = useRef<Record<string, number>>({});
-  const settingsRef = useRef<AppSettings>(settings);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashOpacity = useRef(new Animated.Value(0)).current;
+  const controllerRef = React.useRef<NavaAsrController | null>(null);
+  const downloadAbortRef = React.useRef<AbortController | null>(null);
+  const currentSessionIdRef = React.useRef<string>(`session_${Date.now()}`);
+  const lastKeywordFireRef = React.useRef<Record<string, number>>({});
+  const settingsRef = React.useRef<AppSettings>(settings);
+  const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const flashOpacity = React.useRef(new Animated.Value(0)).current;
 
   settingsRef.current = settings;
 
-  const theme = THEMES[settings.theme];
   const activeModelSpec = getModelSpec(settings.selectedModelId);
 
   const getController = () => {
@@ -134,7 +233,7 @@ export const LiveCaptionScreen: React.FC = () => {
     return controllerRef.current;
   };
 
-  const showToast = useCallback((message: string) => {
+  const showToast = React.useCallback((message: string) => {
     setToastMessage(message);
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -144,7 +243,7 @@ export const LiveCaptionScreen: React.FC = () => {
     }, 2200);
   }, []);
 
-  const triggerKeywordAlert = useCallback(
+  const triggerKeywordAlert = React.useCallback(
     (keyword: string) => {
       const now = Date.now();
       const lastFired = lastKeywordFireRef.current[keyword] ?? 0;
@@ -189,32 +288,16 @@ export const LiveCaptionScreen: React.FC = () => {
       }
 
       setTimeout(() => {
-        setKeywordAlert((prev) => (prev && prev.timestamp === now ? null : prev));
+        setKeywordAlert((prev) =>
+          prev && prev.timestamp === now ? null : prev,
+        );
       }, 4500);
     },
-    [flashOpacity]
+    [flashOpacity],
   );
 
-  // 1. Load local settings & history
-  useEffect(() => {
-    let mounted = true;
-    void (async () => {
-      const [loadedSettings, loadedHistory] = await Promise.all([
-        loadSettings(),
-        loadHistory(),
-      ]);
-      if (!mounted) return;
-      setSettings(loadedSettings);
-      setHistory(loadedHistory);
-      setSettingsLoaded(true);
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // 2. Check offline model availability
-  const refreshModelAvailability = useCallback(async () => {
+  // Check offline model availability
+  const refreshModelAvailability = React.useCallback(async () => {
     setIsCheckingModel(true);
     setModelError(null);
     const status = await checkModelAvailability(activeModelSpec);
@@ -230,14 +313,14 @@ export const LiveCaptionScreen: React.FC = () => {
     setIsCheckingModel(false);
   }, [activeModelSpec]);
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (settingsLoaded) {
       void refreshModelAvailability();
     }
   }, [settingsLoaded, refreshModelAvailability]);
 
-  // 3. Receive Android Share Sheet voice notes (Telegram / WhatsApp)
-  useEffect(() => {
+  // Receive Android Share Sheet voice notes (Telegram / WhatsApp)
+  React.useEffect(() => {
     void (async () => {
       const initial = await getInitialSharedAudio();
       if (initial) {
@@ -253,8 +336,8 @@ export const LiveCaptionScreen: React.FC = () => {
     return unsub;
   }, []);
 
-  // 4. Keep screen awake while live captioning is active
-  useEffect(() => {
+  // Keep screen awake while live captioning is active
+  React.useEffect(() => {
     if (isListening && settings.keepScreenAwake) {
       void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
     } else {
@@ -265,8 +348,8 @@ export const LiveCaptionScreen: React.FC = () => {
     };
   }, [isListening, settings.keepScreenAwake]);
 
-  // 5. Save session locally (unless incognito)
-  useEffect(() => {
+  // Save session locally (unless incognito)
+  React.useEffect(() => {
     if (settings.incognitoMode || segments.length === 0) return;
     const firstLine = segments[0]?.text ?? 'گفتگوی زنده';
     const title =
@@ -280,31 +363,23 @@ export const LiveCaptionScreen: React.FC = () => {
       segments,
     };
     void upsertSession(session).then(setHistory);
-  }, [segments, settings.incognitoMode]);
+  }, [segments, settings.incognitoMode, setHistory]);
 
-  // 6. Cleanup on unmount
-  useEffect(() => {
+  // Cleanup on unmount
+  React.useEffect(() => {
     return () => {
       downloadAbortRef.current?.abort();
       void controllerRef.current?.dispose();
     };
   }, []);
 
-  const handleUpdateSettings = useCallback((patch: Partial<AppSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      void saveSettings(next);
-      return next;
-    });
-  }, []);
-
-  const appendFinalSegment = useCallback(
+  const appendFinalSegment = React.useCallback(
     (text: string, isNewTurn: boolean) => {
       const cleaned = text.trim();
       if (!cleaned) return;
       const matched = findMatchedKeywords(
         cleaned,
-        settingsRef.current.keywords
+        settingsRef.current.keywords,
       );
       if (matched.length > 0) {
         triggerKeywordAlert(matched[0]!);
@@ -319,10 +394,10 @@ export const LiveCaptionScreen: React.FC = () => {
       };
       setSegments((prev) => [...prev, seg]);
     },
-    [triggerKeywordAlert]
+    [triggerKeywordAlert],
   );
 
-  const handleStartListening = useCallback(async () => {
+  const handleStartListening = React.useCallback(async () => {
     if (!modelReady || !modelPathConfig) {
       setRuntimeError('ابتدا مدل آفلاین فارسی را دریافت کنید.');
       return;
@@ -339,7 +414,7 @@ export const LiveCaptionScreen: React.FC = () => {
       await controller.ensureLoaded(
         activeModelSpec,
         modelPathConfig,
-        settingsRef.current.decodingMethod
+        settingsRef.current.decodingMethod,
       );
 
       await controller.startListening({
@@ -348,7 +423,7 @@ export const LiveCaptionScreen: React.FC = () => {
           if (text) {
             const matched = findMatchedKeywords(
               text,
-              settingsRef.current.keywords
+              settingsRef.current.keywords,
             );
             if (matched.length > 0) {
               triggerKeywordAlert(matched[0]!);
@@ -374,7 +449,7 @@ export const LiveCaptionScreen: React.FC = () => {
       setIsListening(true);
     } catch (err) {
       setRuntimeError(
-        err instanceof Error ? err.message : 'خطا در شروع شنیدن زنده.'
+        err instanceof Error ? err.message : 'خطا در شروع شنیدن زنده.',
       );
       setIsListening(false);
     } finally {
@@ -390,7 +465,7 @@ export const LiveCaptionScreen: React.FC = () => {
     triggerKeywordAlert,
   ]);
 
-  const handleStopListening = useCallback(async () => {
+  const handleStopListening = React.useCallback(async () => {
     if (!isListening) return;
     triggerActionHaptic();
     const controller = getController();
@@ -403,8 +478,8 @@ export const LiveCaptionScreen: React.FC = () => {
   }, [appendFinalSegment, isListening]);
 
   // Auto-start if user enabled it
-  const autoStartAttemptedRef = useRef(false);
-  useEffect(() => {
+  const autoStartAttemptedRef = React.useRef(false);
+  React.useEffect(() => {
     if (
       settingsLoaded &&
       settings.autoStartListening &&
@@ -434,7 +509,7 @@ export const LiveCaptionScreen: React.FC = () => {
       const config = await downloadModel(
         activeModelSpec,
         (prog) => setDownloadProgress(prog),
-        abortController.signal
+        abortController.signal,
       );
       setModelPathConfig(config);
       setModelSource('file');
@@ -483,7 +558,7 @@ export const LiveCaptionScreen: React.FC = () => {
         const nextBookmarked = !seg.bookmarked;
         showToast(nextBookmarked ? 'نشان‌گذاری شد' : 'نشان برداشته شد');
         return { ...seg, bookmarked: nextBookmarked };
-      })
+      }),
     );
   };
 
@@ -496,7 +571,7 @@ export const LiveCaptionScreen: React.FC = () => {
   const handleTranscribeAudioFile = async (
     uri: string,
     fileName: string,
-    onProgress: (fraction: number, preview: string) => void
+    onProgress: (fraction: number, preview: string) => void,
   ): Promise<string[]> => {
     if (!modelReady || !modelPathConfig) {
       throw new Error('ابتدا مدل آفلاین فارسی را دانلود کنید.');
@@ -509,7 +584,7 @@ export const LiveCaptionScreen: React.FC = () => {
     await controller.ensureLoaded(
       activeModelSpec,
       modelPathConfig,
-      settingsRef.current.decodingMethod
+      settingsRef.current.decodingMethod,
     );
     const utterances = await controller.transcribeAudioFile(uri, onProgress);
 
@@ -529,7 +604,7 @@ export const LiveCaptionScreen: React.FC = () => {
           bookmarked: false,
           matchedKeywords: findMatchedKeywords(
             text,
-            settingsRef.current.keywords
+            settingsRef.current.keywords,
           ),
         })),
       };
@@ -543,150 +618,126 @@ export const LiveCaptionScreen: React.FC = () => {
   const adjustFontSize = (delta: number) => {
     triggerSelectionHaptic();
     const next = Math.min(56, Math.max(18, settings.fontSize + delta));
-    handleUpdateSettings({ fontSize: next });
+    onUpdateSettings({ fontSize: next });
   };
 
   const hasContent = segments.length > 0 || partialText.trim().length > 0;
 
   const statusMeta = isListening
-    ? { label: 'زنده', dotColor: theme.success }
+    ? {
+        label: 'زنده',
+        variant: 'success' as const,
+        dotColor: colors.success,
+      }
     : settings.incognitoMode
-      ? { label: 'ناشناس', dotColor: theme.warning }
-      : { label: 'آفلاین', dotColor: theme.success };
+      ? {
+          label: 'ناشناس',
+          variant: 'warning' as const,
+          dotColor: colors.warning,
+        }
+      : {
+          label: 'آفلاین',
+          variant: 'default' as const,
+          dotColor: colors.success,
+        };
 
   return (
-    <SafeAreaView
-      style={[styles.root, { backgroundColor: theme.bg }]}
-      edges={['top', 'bottom', 'left', 'right']}
-    >
-      <StatusBar style={theme.statusBarStyle} />
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+      <StatusBar style={colors.statusBarStyle} />
 
       {/* Screen-border flash overlay for Name/Keyword alerts */}
       <Animated.View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
-          styles.flashOverlay,
           {
-            borderColor: theme.flashBorder,
+            borderWidth: 6,
+            zIndex: 999,
+            borderColor: colors.flashBorder,
             opacity: flashOpacity,
           },
         ]}
       />
 
-      {/* Minimal shadcn/ui Top Bar — zero heavy boxes */}
-      <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <View style={styles.brandGroup}>
-          <Text
-            style={[
-              styles.brandTitle,
-              { color: theme.fg, fontFamily: FONT_FAMILY.bold },
-            ]}
-          >
-            نوا
-          </Text>
-          <View style={styles.statusDotGroup}>
+      {/* Karo Top Bar: Editorial Title + Status Pill + Circular Surface-2 Action Icons */}
+      <View className={cn('flex-row items-center justify-between px-5 pb-3 pt-2', CONTENT)}>
+        <View className="flex-row items-center gap-2.5">
+          <Text variant="h2">نوا</Text>
+          <Badge variant={statusMeta.variant} className="px-2.5 py-1">
             <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: statusMeta.dotColor },
-              ]}
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: statusMeta.dotColor }}
             />
-            <Text
-              style={[
-                styles.statusDotLabel,
-                { color: theme.mutedFg, fontFamily: FONT_FAMILY.medium },
-              ]}
-            >
-              {statusMeta.label}
-            </Text>
-          </View>
+            <Text>{statusMeta.label}</Text>
+          </Badge>
         </View>
 
-        <View style={styles.headerActions}>
+        <View className="flex-row items-center gap-2">
           {hasContent ? (
-            <ShadButton
-              theme={theme}
-              variant="ghost"
-              size="icon"
-              icon="trash-outline"
-              iconSize={20}
+            <HeaderIconButton
+              icon={Trash2}
+              label="پاک کردن صفحه زیرنویس"
               onPress={handleClearLive}
-              accessibilityLabel="پاک کردن صفحه زیرنویس"
             />
           ) : null}
 
-          <ShadButton
-            theme={theme}
-            variant="ghost"
-            size="icon"
-            icon="document-text-outline"
-            iconSize={21}
+          <HeaderIconButton
+            icon={FileAudio}
+            label="تبدیل ویس و فایل صوتی"
             onPress={() => {
-              triggerSelectionHaptic();
               setQuickStyleOpen(false);
               setAudioModalVisible(true);
             }}
-            accessibilityLabel="تبدیل ویس و فایل صوتی"
           />
 
-          <ShadButton
-            theme={theme}
-            variant="ghost"
-            size="icon"
-            icon="time-outline"
-            iconSize={21}
+          <HeaderIconButton
+            icon={History}
+            label="تاریخچه گفتگوها"
             onPress={() => {
-              triggerSelectionHaptic();
               setQuickStyleOpen(false);
               setHistoryModalVisible(true);
             }}
-            accessibilityLabel="تاریخچه گفتگوها"
           />
 
-          <ShadButton
-            theme={theme}
-            variant="ghost"
-            size="icon"
-            icon="options-outline"
-            iconSize={21}
+          <HeaderIconButton
+            icon={SlidersHorizontal}
+            label="تنظیمات و دسترس‌پذیری"
             onPress={() => {
-              triggerSelectionHaptic();
               setQuickStyleOpen(false);
               setSettingsModalVisible(true);
             }}
-            accessibilityLabel="تنظیمات و دسترس‌پذیری"
           />
         </View>
       </View>
 
-      {/* Whisper-thin live audio indicator (only shown while listening) */}
+      {/* Whisper-clean live acoustic strip (only shown while listening) */}
       <AudioLevelMeter
         isListening={isListening}
         metrics={audioMetrics}
-        theme={theme}
         reducedMotion={settings.reducedMotion}
       />
 
       {/* Keyword Alert Banner */}
       {keywordAlert ? (
         <View
-          style={[
-            styles.alertBanner,
-            { backgroundColor: theme.keywordBg },
-          ]}
+          style={{ backgroundColor: colors.keywordBg }}
+          className="mx-5 mb-2 flex-row items-center gap-2.5 rounded-xl px-4 py-3"
           accessibilityLiveRegion="assertive"
         >
-          <Ionicons name="notifications" size={18} color={theme.keywordFg} />
-          <Text
-            style={[
-              styles.alertBannerText,
-              { color: theme.keywordFg, fontFamily: FONT_FAMILY.bold },
-            ]}
+          <Bell size={18} color={colors.keywordFg} strokeWidth={2.2} />
+          <RNText
+            style={{
+              flex: 1,
+              fontFamily: 'IRANYekanX',
+              fontWeight: '700',
+              fontSize: 13.5,
+              color: colors.keywordFg,
+              textAlign: 'left',
+            }}
           >
             کلمه کلیدی شنیده شد: «{keywordAlert.keyword}» ·{' '}
             {formatPersianTime(keywordAlert.timestamp)}
-          </Text>
+          </RNText>
         </View>
       ) : null}
 
@@ -694,28 +745,13 @@ export const LiveCaptionScreen: React.FC = () => {
       {runtimeError ? (
         <Pressable
           onPress={() => setRuntimeError(null)}
-          style={[
-            styles.errorBanner,
-            {
-              backgroundColor: theme.destructiveSoft,
-              borderColor: theme.destructive,
-            },
-          ]}
+          className="mx-5 mb-2 flex-row items-center gap-2.5 rounded-xl border border-destructive/40 bg-destructive/15 px-4 py-3"
         >
-          <Ionicons
-            name="alert-circle-outline"
-            size={18}
-            color={theme.destructive}
-          />
-          <Text
-            style={[
-              styles.errorBannerText,
-              { color: theme.fg, fontFamily: FONT_FAMILY.medium },
-            ]}
-          >
+          <AlertCircle size={18} color={colors.destructive} strokeWidth={2} />
+          <Text className="flex-1 text-xs font-medium text-foreground">
             {runtimeError}
           </Text>
-          <Ionicons name="close" size={16} color={theme.mutedFg} />
+          <X size={16} color={colors.mutedForeground} />
         </Pressable>
       ) : null}
 
@@ -723,7 +759,6 @@ export const LiveCaptionScreen: React.FC = () => {
       {!isCheckingModel && !modelReady ? (
         <ModelSetupBanner
           model={activeModelSpec}
-          theme={theme}
           isDownloading={isDownloadingModel}
           progress={downloadProgress}
           errorMessage={modelError}
@@ -737,7 +772,6 @@ export const LiveCaptionScreen: React.FC = () => {
         segments={segments}
         partialText={partialText}
         isListening={isListening}
-        theme={theme}
         fontSize={settings.fontSize}
         lineSpacing={settings.lineSpacing}
         keywords={settings.keywords}
@@ -750,298 +784,235 @@ export const LiveCaptionScreen: React.FC = () => {
       {toastMessage ? (
         <View
           pointerEvents="none"
-          style={[
-            styles.toast,
-            {
-              backgroundColor: theme.popover,
-              borderColor: theme.border,
-            },
-          ]}
+          className="mb-3 self-center rounded-full border border-border bg-card px-4 py-2"
         >
-          <Text
-            style={[
-              styles.toastText,
-              { color: theme.fg, fontFamily: FONT_FAMILY.medium },
-            ]}
-          >
-            {toastMessage}
-          </Text>
+          <Text className="text-xs font-medium">{toastMessage}</Text>
         </View>
       ) : null}
 
-      {/* Quick Font & Theme Popover (shadcn/ui floating popover above dock) */}
-      {quickStyleOpen ? (
-        <View
-          style={[
-            styles.popoverCard,
-            {
-              backgroundColor: theme.popover,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <View style={styles.popoverRow}>
-            <Text
-              style={[
-                styles.popoverLabel,
-                { color: theme.mutedFg, fontFamily: FONT_FAMILY.medium },
-              ]}
-            >
-              اندازه متن
-            </Text>
-            <View style={styles.stepperGroup}>
-              <Pressable
-                onPress={() => adjustFontSize(-3)}
-                style={[
-                  styles.stepBtn,
-                  {
-                    backgroundColor: theme.secondary,
-                    borderColor: theme.border,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="کوچک‌تر کردن متن"
-              >
-                <Ionicons name="remove" size={18} color={theme.fg} />
-              </Pressable>
-              <Text
-                style={[
-                  styles.stepValue,
-                  { color: theme.fg, fontFamily: FONT_FAMILY.semiBold },
-                ]}
-              >
-                {toPersianDigits(settings.fontSize)}
-              </Text>
-              <Pressable
-                onPress={() => adjustFontSize(3)}
-                style={[
-                  styles.stepBtn,
-                  {
-                    backgroundColor: theme.secondary,
-                    borderColor: theme.border,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="بزرگ‌تر کردن متن"
-              >
-                <Ionicons name="add" size={18} color={theme.fg} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.popoverDivider,
-              { backgroundColor: theme.border },
-            ]}
-          />
-
-          <View style={styles.popoverRow}>
-            <Text
-              style={[
-                styles.popoverLabel,
-                { color: theme.mutedFg, fontFamily: FONT_FAMILY.medium },
-              ]}
-            >
-              تم
-            </Text>
-            <View style={styles.themePillsRow}>
-              {THEME_LIST.map((t) => {
-                const active = settings.theme === t.id;
-                return (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      handleUpdateSettings({ theme: t.id });
-                    }}
-                    style={[
-                      styles.themePill,
-                      {
-                        backgroundColor: active
-                          ? theme.primary
-                          : theme.secondary,
-                        borderColor: active ? theme.primary : theme.border,
-                      },
-                    ]}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
-                  >
-                    <Text
-                      style={{
-                        color: active ? theme.primaryFg : theme.fg,
-                        fontFamily: active
-                          ? FONT_FAMILY.semiBold
-                          : FONT_FAMILY.regular,
-                        fontSize: 12.5,
-                      }}
-                    >
-                      {t.shortNameFa}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* Floating Sculpted Bottom Capsule Dock (shadcn/ui aesthetic) */}
-      <View style={styles.dockAnchor} pointerEvents="box-none">
-        <View
-          style={[
-            styles.floatingDock,
-            {
-              backgroundColor: theme.card,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          {/* Left: Quick Font/Theme Popover Toggle */}
+      {/* Karo Docked Bottom Control Bar (rounded-t-[28px] surface matching Karo's TabBar) */}
+      <View
+        className="rounded-t-[28px] border-x border-t border-border bg-card px-4 pt-3"
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+      >
+        <View className={cn('flex-row items-center gap-2.5', CONTENT)}>
+          {/* Quick Display Sheet Trigger */}
           <Pressable
             onPress={() => {
-              triggerSelectionHaptic();
-              setQuickStyleOpen((v) => !v);
+              void Haptics.selectionAsync();
+              setQuickStyleOpen(true);
             }}
-            style={({ pressed }) => [
-              styles.dockSideBtn,
-              quickStyleOpen && { backgroundColor: theme.secondary },
-              pressed && { opacity: 0.7 },
-            ]}
+            className="h-14 w-[70px] items-center justify-center gap-1 rounded-xl bg-surface-2 active:bg-surface-3"
             accessibilityRole="button"
             accessibilityLabel="تنظیم سریع اندازه متن و تم"
           >
-            <Text
-              style={[
-                styles.dockAaText,
-                {
-                  color: theme.fg,
-                  fontFamily: FONT_FAMILY.bold,
-                },
-              ]}
-            >
-              آ
-            </Text>
-            <Text
-              style={[
-                styles.dockSideLabel,
-                {
-                  color: theme.fg,
-                  fontFamily: FONT_FAMILY.medium,
-                },
-              ]}
-            >
+            <Type size={19} color={colors.foreground} strokeWidth={1.9} />
+            <Text className="text-[11px] font-medium text-muted-foreground">
               نمایش
             </Text>
           </Pressable>
 
-          {/* Center: Iconic shadcn/ui Primary Mic CTA */}
+          {/* Primary Mic CTA */}
           <Pressable
             onPress={isListening ? handleStopListening : handleStartListening}
             disabled={isStartingEngine || (!modelReady && !isListening)}
-            style={({ pressed }) => [
-              styles.dockPrimaryBtn,
-              {
-                backgroundColor: isListening
-                  ? theme.destructive
-                  : modelReady
-                    ? theme.primary
-                    : theme.muted,
-                opacity:
-                  isStartingEngine || (!modelReady && !isListening)
-                    ? 0.55
-                    : pressed
-                      ? 0.88
-                      : 1,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-              },
-            ]}
+            className={cn(
+              'h-14 flex-1 flex-row items-center justify-center gap-2.5 rounded-xl px-5 active:opacity-85 disabled:opacity-50',
+              isListening
+                ? 'bg-destructive'
+                : modelReady
+                  ? 'bg-primary'
+                  : 'bg-surface-2',
+            )}
             accessibilityRole="button"
             accessibilityLabel={
               isListening ? 'توقف شنیدن زنده' : 'شروع شنیدن زنده'
             }
           >
             {isStartingEngine ? (
-              <ActivityIndicator size="small" color={theme.primaryFg} />
+              <ActivityIndicator
+                size="small"
+                color={colors.primaryForeground}
+              />
+            ) : isListening ? (
+              <Square size={18} color="#FFFFFF" fill="#FFFFFF" />
             ) : (
-              <Ionicons
-                name={isListening ? 'stop' : 'mic'}
-                size={22}
+              <Mic
+                size={21}
                 color={
-                  isListening
-                    ? theme.destructiveFg
-                    : modelReady
-                      ? theme.primaryFg
-                      : theme.mutedFg
+                  modelReady
+                    ? colors.primaryForeground
+                    : colors.mutedForeground
                 }
+                strokeWidth={2.1}
               />
             )}
             <Text
-              style={[
-                styles.dockPrimaryLabel,
-                {
-                  color: isListening
-                    ? theme.destructiveFg
-                    : modelReady
-                      ? theme.primaryFg
-                      : theme.mutedFg,
-                  fontFamily: FONT_FAMILY.semiBold,
-                },
-              ]}
+              className={cn(
+                'text-base font-bold',
+                isListening
+                  ? 'text-white'
+                  : modelReady
+                    ? 'text-primary-foreground'
+                    : 'text-muted-foreground',
+              )}
               numberOfLines={1}
             >
               {isStartingEngine
-                ? 'صبر کنید...'
+                ? 'در حال آماده‌سازی...'
                 : isListening
-                  ? 'توقف'
+                  ? 'توقف شنیدن'
                   : 'شروع شنیدن'}
             </Text>
           </Pressable>
 
-          {/* Right: Two-Way Fullscreen Reply Sheet */}
+          {/* Two-Way Fullscreen Reply Card Trigger */}
           <Pressable
             onPress={() => {
-              triggerSelectionHaptic();
+              void Haptics.selectionAsync();
               setQuickStyleOpen(false);
               setReplyInitialText('');
               setReplyModalVisible(true);
             }}
-            style={({ pressed }) => [
-              styles.dockSideBtn,
-              pressed && { opacity: 0.7 },
-            ]}
+            className="h-14 w-[70px] items-center justify-center gap-1 rounded-xl bg-surface-2 active:bg-surface-3"
             accessibilityRole="button"
             accessibilityLabel="پاسخ نوشتاری و نمایش بزرگ برای طرف مقابل"
           >
-            <Ionicons
-              name="chatbubble-outline"
-              size={20}
-              color={theme.fg}
+            <MessageSquareText
+              size={19}
+              color={colors.foreground}
+              strokeWidth={1.9}
             />
-            <Text
-              style={[
-                styles.dockSideLabel,
-                { color: theme.fg, fontFamily: FONT_FAMILY.medium },
-              ]}
-            >
+            <Text className="text-[11px] font-medium text-muted-foreground">
               پاسخ
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Bottom Sheets / Modals */}
+      {/* Karo Drag-to-Dismiss Quick Display Bottom Sheet */}
+      <Sheet
+        open={quickStyleOpen}
+        onClose={() => setQuickStyleOpen(false)}
+        title="تنظیم سریع نمایش"
+      >
+        <View className="gap-5 pb-2">
+          {/* Font size stepper */}
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="gap-0.5">
+              <Text className="text-sm font-semibold">اندازه متن زیرنویس</Text>
+              <Text variant="caption">تغییر لحظه‌ای بدون توقف شنیدن</Text>
+            </View>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={() => adjustFontSize(-3)}
+                className="h-10 w-10 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
+                accessibilityRole="button"
+                accessibilityLabel="کوچک‌تر کردن متن"
+              >
+                <Minus size={18} color={colors.foreground} strokeWidth={2} />
+              </Pressable>
+              <Text className="min-w-9 text-center text-lg font-bold">
+                {toPersianDigits(settings.fontSize)}
+              </Text>
+              <Pressable
+                onPress={() => adjustFontSize(3)}
+                className="h-10 w-10 items-center justify-center rounded-full bg-primary active:opacity-80"
+                accessibilityRole="button"
+                accessibilityLabel="بزرگ‌تر کردن متن"
+              >
+                <Plus
+                  size={18}
+                  color={colors.primaryForeground}
+                  strokeWidth={2.2}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Line spacing segmented */}
+          <View className="gap-2">
+            <Text variant="caption" className="font-medium">
+              فاصله خطوط
+            </Text>
+            <Segmented
+              value={settings.lineSpacing}
+              onChange={(lineSpacing) => onUpdateSettings({ lineSpacing })}
+              segments={LINE_SPACING_SEGMENTS}
+            />
+          </View>
+
+          {/* Theme swatches */}
+          <View className="gap-2">
+            <Text variant="caption" className="font-medium">
+              تم و کنتراست
+            </Text>
+            <View className="flex-row gap-2.5">
+              {THEME_LIST.map((t) => {
+                const selected = settings.theme === t.id;
+                return (
+                  <Pressable
+                    key={t.id}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      onUpdateSettings({ theme: t.id });
+                    }}
+                    style={{
+                      backgroundColor: t.background,
+                      borderColor: selected ? colors.primary : t.border,
+                      borderWidth: selected ? 2 : 1,
+                    }}
+                    className="flex-1 gap-3 rounded-xl p-3"
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <View
+                        className="h-4 w-4 rounded-full"
+                        style={{ backgroundColor: t.primary }}
+                      />
+                      {selected ? (
+                        <View
+                          className="h-4 w-4 items-center justify-center rounded-full"
+                          style={{ backgroundColor: t.primary }}
+                        >
+                          <Check
+                            size={10}
+                            color={t.primaryForeground}
+                            strokeWidth={3}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                    <RNText
+                      style={{
+                        fontFamily: 'IRANYekanX',
+                        fontWeight: '600',
+                        fontSize: 12.5,
+                        color: t.foreground,
+                        textAlign: 'left',
+                      }}
+                    >
+                      {t.shortNameFa}
+                    </RNText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Sheet>
+
+      {/* Fullscreen Sheets */}
       <ReplyCardModal
         visible={replyModalVisible}
         initialText={replyInitialText}
         quickPhrases={settings.quickPhrases}
-        theme={theme}
         onClose={() => setReplyModalVisible(false)}
       />
 
       <AudioTranscribeModal
         visible={audioModalVisible}
-        theme={theme}
         fontSize={settings.fontSize}
         modelReady={modelReady}
         pendingSharedAudio={pendingSharedAudio}
@@ -1053,7 +1024,6 @@ export const LiveCaptionScreen: React.FC = () => {
       <HistoryModal
         visible={historyModalVisible}
         sessions={history}
-        theme={theme}
         onDeleteSession={(id) => {
           void deleteSession(id).then(setHistory);
         }}
@@ -1066,207 +1036,12 @@ export const LiveCaptionScreen: React.FC = () => {
       <SettingsModal
         visible={settingsModalVisible}
         settings={settings}
-        theme={theme}
         modelReady={modelReady}
         modelSource={modelSource}
-        onUpdateSettings={handleUpdateSettings}
+        onUpdateSettings={onUpdateSettings}
         onDeleteLocalModel={handleDeleteLocalModel}
         onClose={() => setSettingsModalVisible(false)}
       />
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  flashOverlay: {
-    borderWidth: 6,
-    zIndex: 999,
-  },
-  header: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  brandGroup: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 10,
-  },
-  brandTitle: {
-    fontSize: 21,
-    letterSpacing: -0.3,
-  },
-  statusDotGroup: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 5,
-    paddingTop: 2,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  statusDotLabel: {
-    fontSize: 12,
-  },
-  headerActions: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 2,
-  },
-  alertBanner: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-  },
-  alertBannerText: {
-    flex: 1,
-    fontSize: 13.5,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  errorBanner: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-  },
-  errorBannerText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  toast: {
-    position: 'absolute',
-    bottom: 102,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    elevation: 5,
-  },
-  toastText: {
-    fontSize: 13,
-    writingDirection: 'rtl',
-  },
-  popoverCard: {
-    position: 'absolute',
-    bottom: 98,
-    left: 20,
-    right: 20,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
-    elevation: 10,
-  },
-  popoverRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  popoverLabel: {
-    fontSize: 13.5,
-    writingDirection: 'rtl',
-  },
-  popoverDivider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  stepperGroup: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 10,
-  },
-  stepBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: {
-    fontSize: 16,
-    minWidth: 28,
-    textAlign: 'center',
-  },
-  themePillsRow: {
-    flexDirection: 'row-reverse',
-    gap: 6,
-  },
-  themePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-  },
-  dockAnchor: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 26,
-    alignItems: 'center',
-  },
-  floatingDock: {
-    width: '100%',
-    maxWidth: 420,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 6,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    gap: 6,
-    elevation: 8,
-  },
-  dockSideBtn: {
-    width: 66,
-    height: 54,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dockAaText: {
-    fontSize: 18,
-    lineHeight: 21,
-  },
-  dockSideLabel: {
-    fontSize: 11,
-  },
-  dockPrimaryBtn: {
-    flex: 1,
-    height: 54,
-    borderRadius: RADIUS.pill,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    paddingHorizontal: 18,
-  },
-  dockPrimaryLabel: {
-    fontSize: 16,
-    writingDirection: 'rtl',
-  },
-});

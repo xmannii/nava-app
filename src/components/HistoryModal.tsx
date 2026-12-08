@@ -1,42 +1,46 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import React, { useMemo, useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+  AudioLines,
+  Bookmark,
+  Check,
+  Copy,
+  History,
+  MessageSquareText,
+  Search,
+  Share2,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import * as React from 'react';
+import { Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { AppTheme } from '../theme/themes';
-import { FONT_FAMILY, RADIUS } from '../theme/themes';
-import type { SavedSession } from '../types';
-import {
-  triggerActionHaptic,
-  triggerSelectionHaptic,
-  triggerSuccessHaptic,
-} from '../utils/haptics';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { ListGroup } from '@/components/ui/list-group';
+import { HeaderIconButton, ScreenHeader } from '@/components/ui/screen-header';
+import { Segmented } from '@/components/ui/segmented';
+import { FullSheet } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { confirmDialog } from '@/lib/dialog';
+import { CONTENT } from '@/lib/theme';
+import { useThemeColors } from '@/lib/theme-context';
+import { cn } from '@/lib/utils';
+import type { SavedSession } from '@/types';
+import { triggerActionHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import {
   formatPersianDateTime,
   formatPersianTime,
   normalizePersian,
   toPersianDigits,
-} from '../utils/persian';
-import {
-  ShadButton,
-  ShadCard,
-  ShadInput,
-  ShadSheetHeader,
-} from './ui/Primitives';
+} from '@/utils/persian';
 
 interface Props {
   visible: boolean;
   sessions: SavedSession[];
-  theme: AppTheme;
   onDeleteSession: (sessionId: string) => void;
   onClearAllHistory: () => void;
   onClose: () => void;
@@ -45,31 +49,34 @@ interface Props {
 export const HistoryModal: React.FC<Props> = ({
   visible,
   sessions,
-  theme,
   onDeleteSession,
   onClearAllHistory,
   onClose,
 }) => {
-  const [query, setQuery] = useState('');
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
-  const [selectedSession, setSelectedSession] = useState<SavedSession | null>(
-    null
-  );
+  const colors = useThemeColors();
+  const [query, setQuery] = React.useState('');
+  const [filterTab, setFilterTab] = React.useState<'all' | 'bookmarked'>('all');
+  const [selectedSession, setSelectedSession] =
+    React.useState<SavedSession | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
-  const filteredSessions = useMemo(() => {
+  const filteredSessions = React.useMemo(() => {
     const normQuery = normalizePersian(query);
     return sessions.filter((session) => {
-      if (onlyBookmarked && !session.segments.some((seg) => seg.bookmarked)) {
+      if (
+        filterTab === 'bookmarked' &&
+        !session.segments.some((seg) => seg.bookmarked)
+      ) {
         return false;
       }
       if (!normQuery) return true;
       const inTitle = normalizePersian(session.title).includes(normQuery);
       const inBody = session.segments.some((seg) =>
-        normalizePersian(seg.text).includes(normQuery)
+        normalizePersian(seg.text).includes(normQuery),
       );
       return inTitle || inBody;
     });
-  }, [sessions, query, onlyBookmarked]);
+  }, [sessions, query, filterTab]);
 
   const formatSessionAsText = (session: SavedSession): string =>
     session.segments
@@ -79,7 +86,8 @@ export const HistoryModal: React.FC<Props> = ({
   const handleCopySession = async (session: SavedSession) => {
     await Clipboard.setStringAsync(formatSessionAsText(session));
     triggerSuccessHaptic();
-    Alert.alert('کپی شد', 'متن گفتگو در حافظه گوشی کپی شد.');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   const handleShareSession = async (session: SavedSession) => {
@@ -87,438 +95,274 @@ export const HistoryModal: React.FC<Props> = ({
     await Share.share({ message: formatSessionAsText(session) });
   };
 
-  const confirmClearAll = () => {
-    Alert.alert(
-      'پاک کردن کل تاریخچه',
-      'همه گفتگوهای ذخیره‌شده روی گوشی برای همیشه حذف می‌شوند.',
-      [
-        { text: 'انصراف', style: 'cancel' },
-        {
-          text: 'حذف همه',
-          style: 'destructive',
-          onPress: () => {
-            onClearAllHistory();
-            setSelectedSession(null);
-          },
-        },
-      ]
-    );
+  const handleClearAll = async () => {
+    const confirmed = await confirmDialog({
+      title: 'پاک کردن کل تاریخچه',
+      message:
+        'همه گفتگوهای ذخیره‌شده روی گوشی برای همیشه حذف می‌شوند.',
+      confirmLabel: 'حذف همه',
+      cancelLabel: 'انصراف',
+      tone: 'destructive',
+      icon: Trash2,
+    });
+    if (confirmed) {
+      onClearAllHistory();
+      setSelectedSession(null);
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-        <ShadSheetHeader
-          theme={theme}
+    <FullSheet
+      open={visible}
+      onClose={() => {
+        if (selectedSession) {
+          setSelectedSession(null);
+        } else {
+          onClose();
+        }
+      }}
+    >
+      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+        <ScreenHeader
           title={selectedSession ? 'متن گفتگو' : 'تاریخچه آفلاین'}
           subtitle={
             selectedSession
               ? formatPersianDateTime(selectedSession.updatedAt)
               : 'فقط روی حافظه گوشی شما ذخیره می‌شود'
           }
-          onClose={() => {
+          onBack={() => {
             if (selectedSession) {
               setSelectedSession(null);
             } else {
               onClose();
             }
           }}
-          leftAction={
+          actions={
             !selectedSession && sessions.length > 0 ? (
-              <ShadButton
-                theme={theme}
-                variant="ghost"
-                size="icon"
-                icon="trash-outline"
-                iconSize={20}
-                onPress={confirmClearAll}
-                accessibilityLabel="پاک کردن کل تاریخچه"
+              <HeaderIconButton
+                icon={Trash2}
+                label="پاک کردن کل تاریخچه"
+                tone="destructive"
+                onPress={handleClearAll}
               />
             ) : undefined
           }
         />
 
         {selectedSession ? (
-          <View style={styles.detailWrap}>
+          <View className={cn('flex-1 gap-3 px-5 pb-4 pt-1', CONTENT)}>
             <ScrollView
-              style={styles.flex}
-              contentContainerStyle={styles.detailScrollContent}
+              className="flex-1"
+              contentContainerClassName="gap-2.5 pb-4"
+              showsVerticalScrollIndicator={false}
             >
               {selectedSession.segments.map((seg) => (
                 <View
                   key={seg.id}
-                  style={[
-                    styles.detailLine,
-                    {
-                      backgroundColor: seg.bookmarked
-                        ? theme.bookmarkBg
-                        : theme.card,
-                      borderColor: seg.bookmarked
-                        ? theme.bookmarkAccent
-                        : theme.border,
-                    },
-                  ]}
+                  style={
+                    seg.bookmarked
+                      ? {
+                          backgroundColor: colors.bookmarkBg,
+                          borderColor: colors.bookmarkAccent,
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    'gap-1.5 rounded-xl border border-border bg-card p-4',
+                  )}
                 >
-                  <View style={styles.lineHeader}>
-                    <Text
-                      style={[
-                        styles.lineTime,
-                        { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                      ]}
-                    >
+                  <View className="flex-row items-center justify-between">
+                    <Text variant="caption">
                       {formatPersianTime(seg.timestamp)}
                     </Text>
                     {seg.bookmarked ? (
-                      <Ionicons
-                        name="bookmark"
+                      <Bookmark
                         size={14}
-                        color={theme.bookmarkAccent}
+                        color={colors.bookmarkAccent}
+                        fill={colors.bookmarkAccent}
                       />
                     ) : null}
                   </View>
-                  <Text
-                    selectable
-                    style={[
-                      styles.lineText,
-                      { color: theme.fg, fontFamily: FONT_FAMILY.regular },
-                    ]}
-                  >
+                  <Text selectable className="text-base leading-7">
                     {seg.text}
                   </Text>
                 </View>
               ))}
             </ScrollView>
 
-            <View style={styles.detailFooter}>
-              <ShadButton
-                theme={theme}
-                variant="default"
-                icon="copy-outline"
-                label="کپی کل متن"
+            <View className="flex-row gap-2.5">
+              <Button
+                className="flex-1"
                 onPress={() => handleCopySession(selectedSession)}
-                style={styles.flex}
-              />
-              <ShadButton
-                theme={theme}
-                variant="outline"
-                icon="share-outline"
-                label="اشتراک‌گذاری"
+              >
+                {copied ? (
+                  <Check
+                    size={18}
+                    color={colors.primaryForeground}
+                    strokeWidth={2.2}
+                  />
+                ) : (
+                  <Copy
+                    size={17}
+                    color={colors.primaryForeground}
+                    strokeWidth={2}
+                  />
+                )}
+                <Text>{copied ? 'کپی شد' : 'کپی کل متن'}</Text>
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1"
                 onPress={() => handleShareSession(selectedSession)}
-                style={styles.flex}
-              />
+              >
+                <Share2 size={17} color={colors.foreground} strokeWidth={1.85} />
+                <Text>اشتراک‌گذاری</Text>
+              </Button>
             </View>
           </View>
         ) : (
-          <View style={styles.flex}>
-            <View style={styles.searchSection}>
-              <ShadInput
-                theme={theme}
+          <View className={cn('flex-1 px-5', CONTENT)}>
+            <View className="gap-3 pb-4 pt-1">
+              <Input
                 value={query}
                 onChangeText={setQuery}
                 placeholder="جستجو در گفتگوها..."
-                rightSlot={
-                  <Ionicons name="search" size={18} color={theme.mutedFg} />
+                start={
+                  <Search
+                    size={18}
+                    color={colors.mutedForeground}
+                    strokeWidth={1.85}
+                  />
+                }
+                end={
+                  query.length > 0 ? (
+                    <Pressable
+                      onPress={() => setQuery('')}
+                      hitSlop={8}
+                      className="h-7 w-7 items-center justify-center rounded-full bg-surface-2"
+                    >
+                      <X size={14} color={colors.mutedForeground} />
+                    </Pressable>
+                  ) : null
                 }
               />
 
-              {/* Segmented Tabs (shadcn/ui Tabs aesthetic) */}
-              <View
-                style={[
-                  styles.segmentedTrack,
-                  { backgroundColor: theme.secondary, borderColor: theme.border },
+              <Segmented
+                value={filterTab}
+                onChange={setFilterTab}
+                segments={[
+                  {
+                    value: 'all',
+                    label: `همه (${toPersianDigits(sessions.length)})`,
+                  },
+                  { value: 'bookmarked', label: 'نشان‌شده‌ها' },
                 ]}
-              >
-                <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setOnlyBookmarked(false);
-                  }}
-                  style={[
-                    styles.segmentedTab,
-                    !onlyBookmarked && {
-                      backgroundColor: theme.bg,
-                      borderColor: theme.border,
-                      borderWidth: StyleSheet.hairlineWidth,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: !onlyBookmarked ? theme.fg : theme.mutedFg,
-                      fontFamily: !onlyBookmarked
-                        ? FONT_FAMILY.semiBold
-                        : FONT_FAMILY.regular,
-                      fontSize: 13.5,
-                    }}
-                  >
-                    همه ({toPersianDigits(sessions.length)})
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setOnlyBookmarked(true);
-                  }}
-                  style={[
-                    styles.segmentedTab,
-                    onlyBookmarked && {
-                      backgroundColor: theme.bg,
-                      borderColor: theme.border,
-                      borderWidth: StyleSheet.hairlineWidth,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="bookmark"
-                    size={13}
-                    color={onlyBookmarked ? theme.fg : theme.mutedFg}
-                  />
-                  <Text
-                    style={{
-                      color: onlyBookmarked ? theme.fg : theme.mutedFg,
-                      fontFamily: onlyBookmarked
-                        ? FONT_FAMILY.semiBold
-                        : FONT_FAMILY.regular,
-                      fontSize: 13.5,
-                    }}
-                  >
-                    نشان‌شده‌ها
-                  </Text>
-                </Pressable>
-              </View>
+              />
             </View>
 
-            <ScrollView contentContainerStyle={styles.sessionsContent}>
+            <ScrollView
+              className="flex-1"
+              contentContainerClassName="pb-8"
+              showsVerticalScrollIndicator={false}
+            >
               {filteredSessions.length === 0 ? (
-                <Text
-                  style={[
-                    styles.emptyText,
-                    { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                  ]}
-                >
-                  {sessions.length === 0
-                    ? 'هنوز گفتگویی ذخیره نشده است.'
-                    : 'موردی با این جستجو پیدا نشد.'}
-                </Text>
+                <EmptyState
+                  ghost="rows"
+                  icon={History}
+                  title={
+                    sessions.length === 0
+                      ? 'هنوز گفتگویی ذخیره نشده'
+                      : 'موردی پیدا نشد'
+                  }
+                  description={
+                    sessions.length === 0
+                      ? 'گفتگوهای زنده و ویس‌های تبدیل‌شده به‌صورت آفلاین اینجا ذخیره می‌شوند.'
+                      : 'عبارت جستجو یا فیلتر نشان‌شده‌ها را تغییر دهید.'
+                  }
+                />
               ) : (
-                filteredSessions.map((session) => {
-                  const preview = session.segments
-                    .map((s) => s.text)
-                    .join(' ')
-                    .slice(0, 110);
-                  const bookmarkedCount = session.segments.filter(
-                    (s) => s.bookmarked
-                  ).length;
+                <ListGroup>
+                  {filteredSessions.map((session) => {
+                    const preview = session.segments
+                      .map((s) => s.text)
+                      .join(' ')
+                      .slice(0, 110);
+                    const bookmarkedCount = session.segments.filter(
+                      (s) => s.bookmarked,
+                    ).length;
+                    const Icon =
+                      session.source === 'audio-file'
+                        ? AudioLines
+                        : MessageSquareText;
 
-                  return (
-                    <Pressable
-                      key={session.id}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setSelectedSession(session);
-                      }}
-                      style={({ pressed }) => ({
-                        opacity: pressed ? 0.8 : 1,
-                      })}
-                    >
-                      <ShadCard theme={theme} style={styles.sessionCard}>
-                        <View style={styles.sessionTop}>
-                          <View style={styles.sessionTitleWrap}>
-                            <Ionicons
-                              name={
-                                session.source === 'audio-file'
-                                  ? 'musical-note-outline'
-                                  : 'chatbubble-outline'
-                              }
-                              size={16}
-                              color={theme.mutedFg}
+                    return (
+                      <Pressable
+                        key={session.id}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          setSelectedSession(session);
+                        }}
+                        className="gap-2 p-4 active:bg-surface-2"
+                      >
+                        <View className="flex-row items-center gap-3">
+                          <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-2">
+                            <Icon
+                              size={17}
+                              color={colors.foreground}
+                              strokeWidth={1.85}
                             />
-                            <Text
-                              style={[
-                                styles.sessionTitle,
-                                {
-                                  color: theme.fg,
-                                  fontFamily: FONT_FAMILY.semiBold,
-                                },
-                              ]}
-                              numberOfLines={1}
-                            >
+                          </View>
+                          <View className="flex-1 gap-0.5">
+                            <Text className="font-semibold" numberOfLines={1}>
                               {session.title}
                             </Text>
+                            <Text variant="caption">
+                              {formatPersianDateTime(session.updatedAt)}
+                            </Text>
                           </View>
+                          {bookmarkedCount > 0 ? (
+                            <Badge variant="default">
+                              <Bookmark
+                                size={11}
+                                color={colors.foreground}
+                                fill={colors.foreground}
+                              />
+                              <Text>{toPersianDigits(bookmarkedCount)}</Text>
+                            </Badge>
+                          ) : null}
                           <Pressable
                             onPress={() => onDeleteSession(session.id)}
                             hitSlop={10}
                             accessibilityRole="button"
                             accessibilityLabel="حذف این گفتگو"
+                            className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-3"
                           >
-                            <Ionicons
-                              name="trash-outline"
-                              size={17}
-                              color={theme.mutedFg}
+                            <Trash2
+                              size={16}
+                              color={colors.mutedForeground}
+                              strokeWidth={1.85}
                             />
                           </Pressable>
                         </View>
 
-                        <Text
-                          style={[
-                            styles.sessionPreview,
-                            {
-                              color: theme.mutedFg,
-                              fontFamily: FONT_FAMILY.regular,
-                            },
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {preview}
-                        </Text>
-
-                        <View style={styles.sessionFooter}>
+                        {preview ? (
                           <Text
-                            style={[
-                              styles.sessionDate,
-                              {
-                                color: theme.mutedFg,
-                                fontFamily: FONT_FAMILY.regular,
-                              },
-                            ]}
+                            variant="muted"
+                            className="text-xs leading-5"
+                            numberOfLines={2}
                           >
-                            {formatPersianDateTime(session.updatedAt)}
+                            {preview}
                           </Text>
-                          {bookmarkedCount > 0 ? (
-                            <View style={styles.bmBadge}>
-                              <Ionicons
-                                name="bookmark"
-                                size={12}
-                                color={theme.fg}
-                              />
-                              <Text
-                                style={[
-                                  styles.bmBadgeText,
-                                  {
-                                    color: theme.fg,
-                                    fontFamily: FONT_FAMILY.medium,
-                                  },
-                                ]}
-                              >
-                                {toPersianDigits(bookmarkedCount)}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      </ShadCard>
-                    </Pressable>
-                  );
-                })
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </ListGroup>
               )}
             </ScrollView>
           </View>
         )}
       </SafeAreaView>
-    </Modal>
+    </FullSheet>
   );
 };
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  flex: { flex: 1 },
-  searchSection: {
-    padding: 16,
-    gap: 10,
-  },
-  segmentedTrack: {
-    flexDirection: 'row-reverse',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: 3,
-    gap: 4,
-  },
-  segmentedTab: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: RADIUS.sm,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  sessionsContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 10,
-  },
-  emptyText: {
-    width: '100%',
-    fontSize: 14.5,
-    lineHeight: 24,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-    marginTop: 56,
-  },
-  sessionCard: {
-    padding: 14,
-    gap: 8,
-  },
-  sessionTop: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  sessionTitleWrap: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sessionTitle: {
-    flex: 1,
-    fontSize: 15,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  sessionPreview: {
-    fontSize: 13.5,
-    lineHeight: 21,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  sessionFooter: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sessionDate: { fontSize: 12 },
-  bmBadge: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 4,
-  },
-  bmBadgeText: { fontSize: 12 },
-  detailWrap: { flex: 1, padding: 16, gap: 12 },
-  detailScrollContent: { gap: 10, paddingBottom: 16 },
-  detailLine: {
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: 14,
-    gap: 6,
-  },
-  lineHeader: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  lineTime: { fontSize: 11.5 },
-  lineText: {
-    width: '100%',
-    fontSize: 17,
-    lineHeight: 29,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  detailFooter: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-  },
-});

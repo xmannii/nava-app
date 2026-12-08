@@ -1,38 +1,45 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { useEffect, useState } from 'react';
+import {
+  AudioLines,
+  Check,
+  Copy,
+  FileAudio,
+  Share2,
+} from 'lucide-react-native';
+import * as React from 'react';
 import {
   ActivityIndicator,
-  Modal,
   ScrollView,
   Share,
-  StyleSheet,
-  Text,
+  Text as RNText,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { AppTheme } from '../theme/themes';
-import { FONT_FAMILY, RADIUS } from '../theme/themes';
-import type { SharedAudioIntent } from '../types';
-import { triggerActionHaptic, triggerSuccessHaptic } from '../utils/haptics';
-import { toPersianDigits } from '../utils/persian';
-import {
-  ShadButton,
-  ShadCard,
-  ShadSheetHeader,
-} from './ui/Primitives';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { FullSheet } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { CONTENT } from '@/lib/theme';
+import { useThemeColors } from '@/lib/theme-context';
+import { cn } from '@/lib/utils';
+import type { SharedAudioIntent } from '@/types';
+import { triggerActionHaptic, triggerSuccessHaptic } from '@/utils/haptics';
+import { toPersianDigits } from '@/utils/persian';
 
 interface Props {
   visible: boolean;
-  theme: AppTheme;
   fontSize: number;
   modelReady: boolean;
   pendingSharedAudio: SharedAudioIntent | null;
   onTranscribeFile: (
     uri: string,
     fileName: string,
-    onProgress: (fraction: number, preview: string) => void
+    onProgress: (fraction: number, preview: string) => void,
   ) => Promise<string[]>;
   onConsumeSharedAudio: () => void;
   onClose: () => void;
@@ -40,7 +47,6 @@ interface Props {
 
 export const AudioTranscribeModal: React.FC<Props> = ({
   visible,
-  theme,
   fontSize,
   modelReady,
   pendingSharedAudio,
@@ -48,12 +54,13 @@ export const AudioTranscribeModal: React.FC<Props> = ({
   onConsumeSharedAudio,
   onClose,
 }) => {
-  const [fileName, setFileName] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [transcript, setTranscript] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const colors = useThemeColors();
+  const [fileName, setFileName] = React.useState('');
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  const [progress, setProgress] = React.useState(0);
+  const [transcript, setTranscript] = React.useState('');
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   const runTranscription = async (uri: string, name: string) => {
     setFileName(name);
@@ -72,26 +79,26 @@ export const AudioTranscribeModal: React.FC<Props> = ({
       setTranscript(
         fullText.length > 0
           ? fullText
-          : 'گفتار قابل تشخیصی در این فایل صوتی پیدا نشد.'
+          : 'گفتار قابل تشخیصی در این فایل صوتی پیدا نشد.',
       );
       setProgress(1);
       triggerSuccessHaptic();
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'خطا در تبدیل فایل صوتی به متن.'
+        err instanceof Error ? err.message : 'خطا در تبدیل فایل صوتی به متن.',
       );
     } finally {
       setIsProcessing(false);
     }
   };
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (visible && pendingSharedAudio && modelReady && !isProcessing) {
       const shared = pendingSharedAudio;
       onConsumeSharedAudio();
       void runTranscription(
         shared.uri,
-        shared.fileName || 'پیام صوتی اشتراک‌گذاری‌شده'
+        shared.fileName || 'پیام صوتی اشتراک‌گذاری‌شده',
       );
     }
   }, [visible, pendingSharedAudio, modelReady]);
@@ -115,7 +122,7 @@ export const AudioTranscribeModal: React.FC<Props> = ({
       await runTranscription(asset.uri, asset.name || 'فایل صوتی');
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'انتخاب فایل با خطا مواجه شد.'
+        err instanceof Error ? err.message : 'انتخاب فایل با خطا مواجه شد.',
       );
     }
   };
@@ -137,265 +144,127 @@ export const AudioTranscribeModal: React.FC<Props> = ({
   const displaySize = Math.min(30, Math.max(17, fontSize - 6));
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-        <ShadSheetHeader
-          theme={theme}
+    <FullSheet open={visible} onClose={onClose}>
+      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+        <ScreenHeader
           title="تبدیل ویس به متن"
           subtitle="آفلاین · پشتیبانی از پیام‌های صوتی تلگرام و واتساپ"
-          onClose={onClose}
+          onBack={onClose}
         />
 
-        <View style={styles.body}>
-          <ShadCard theme={theme} style={styles.tipCard}>
-            <View style={styles.tipRow}>
-              <Ionicons
-                name="share-social-outline"
-                size={18}
-                color={theme.fg}
-              />
-              <Text
-                style={[
-                  styles.tipText,
-                  { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                ]}
-              >
-                در تلگرام یا واتساپ روی ویس بزنید و «اشتراک‌گذاری ← نوا» را
-                انتخاب کنید تا مستقیم اینجا تبدیل شود.
-              </Text>
+        <View className={cn('flex-1 gap-3 px-5 pb-4 pt-1', CONTENT)}>
+          <View className="flex-row items-start gap-3 rounded-xl bg-surface-2 p-3.5">
+            <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-card">
+              <Share2 size={15} color={colors.foreground} strokeWidth={1.85} />
             </View>
-          </ShadCard>
+            <Text variant="muted" className="flex-1 text-xs leading-5">
+              در تلگرام یا واتساپ روی ویس بزنید و «اشتراک‌گذاری ← نوا» را انتخاب
+              کنید تا مستقیم و آفلاین اینجا تبدیل شود.
+            </Text>
+          </View>
 
-          <ShadButton
-            theme={theme}
-            variant="default"
+          <Button
             size="lg"
-            icon="document-attach-outline"
-            label="انتخاب فایل صوتی یا ویس"
             disabled={isProcessing}
             onPress={handlePickAudio}
-            fullWidth
-            style={styles.pickBtn}
-          />
+          >
+            <FileAudio
+              size={20}
+              color={colors.primaryForeground}
+              strokeWidth={2}
+            />
+            <Text>انتخاب فایل صوتی یا ویس</Text>
+          </Button>
 
           {fileName ? (
-            <View style={styles.fileRow}>
-              <Ionicons
-                name="musical-note-outline"
-                size={16}
-                color={theme.mutedFg}
-              />
-              <Text
-                style={[
-                  styles.fileName,
-                  { color: theme.fg, fontFamily: FONT_FAMILY.medium },
-                ]}
-                numberOfLines={1}
-              >
+            <Badge className="max-w-full py-1">
+              <AudioLines size={13} color={colors.foreground} strokeWidth={2} />
+              <Text className="shrink text-xs" numberOfLines={1}>
                 {fileName}
               </Text>
-            </View>
+            </Badge>
           ) : null}
 
           {isProcessing ? (
-            <ShadCard theme={theme}>
-              <View style={styles.progressHeader}>
-                <ActivityIndicator size="small" color={theme.fg} />
-                <Text
-                  style={[
-                    styles.progressTitle,
-                    { color: theme.fg, fontFamily: FONT_FAMILY.semiBold },
-                  ]}
-                >
+            <Card className="gap-3">
+              <View className="flex-row items-center gap-2.5">
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text className="flex-1 text-sm font-semibold">
                   در حال پردازش آفلاین (
                   {toPersianDigits(Math.round(progress * 100))}٪)
                 </Text>
               </View>
-              <View style={[styles.track, { backgroundColor: theme.muted }]}>
-                <View
-                  style={[
-                    styles.fill,
-                    {
-                      backgroundColor: theme.primary,
-                      width: `${Math.max(5, Math.round(progress * 100))}%`,
-                    },
-                  ]}
-                />
-              </View>
-            </ShadCard>
+              <Progress value={progress} />
+            </Card>
           ) : null}
 
           {errorMessage ? (
-            <View
-              style={[
-                styles.errorBox,
-                {
-                  borderColor: theme.destructive,
-                  backgroundColor: theme.destructiveSoft,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.errorText,
-                  { color: theme.fg, fontFamily: FONT_FAMILY.medium },
-                ]}
-              >
+            <View className="rounded-xl border border-destructive/40 bg-destructive/15 px-4 py-3">
+              <Text className="text-sm font-medium text-destructive">
                 {errorMessage}
               </Text>
             </View>
           ) : null}
 
           <ScrollView
-            style={[
-              styles.resultBox,
-              { backgroundColor: theme.card, borderColor: theme.border },
-            ]}
-            contentContainerStyle={styles.resultContent}
+            className="flex-1 rounded-xl border border-border bg-card"
+            contentContainerClassName="flex-grow p-4"
+            showsVerticalScrollIndicator={false}
           >
             {transcript ? (
-              <Text
+              <RNText
                 selectable
-                style={[
-                  styles.resultText,
-                  {
-                    color: theme.fg,
-                    fontSize: displaySize,
-                    lineHeight: Math.round(displaySize * 1.65),
-                    fontFamily: FONT_FAMILY.regular,
-                  },
-                ]}
+                style={{
+                  width: '100%',
+                  fontFamily: 'IRANYekanX',
+                  fontWeight: '400',
+                  fontSize: displaySize,
+                  lineHeight: Math.round(displaySize * 1.65),
+                  color: colors.foreground,
+                  textAlign: 'left',
+                }}
               >
                 {transcript}
-              </Text>
+              </RNText>
             ) : (
-              <Text
-                style={[
-                  styles.emptyResult,
-                  { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                ]}
-              >
-                متن فایل صوتی شما اینجا نمایش داده می‌شود.
-              </Text>
+              <View className="flex-1 items-center justify-center py-12">
+                <Text variant="muted" className="w-full text-center">
+                  متن فایل صوتی شما اینجا نمایش داده می‌شود.
+                </Text>
+              </View>
             )}
           </ScrollView>
 
           {transcript && !isProcessing ? (
-            <View style={styles.footerActions}>
-              <ShadButton
-                theme={theme}
-                variant="default"
-                icon={copied ? 'checkmark' : 'copy-outline'}
-                label={copied ? 'کپی شد' : 'کپی متن'}
-                onPress={handleCopy}
-                style={styles.flex}
-              />
-              <ShadButton
-                theme={theme}
-                variant="outline"
-                icon="share-outline"
-                label="ارسال متن"
+            <View className="flex-row gap-2.5">
+              <Button className="flex-1" onPress={handleCopy}>
+                {copied ? (
+                  <Check
+                    size={18}
+                    color={colors.primaryForeground}
+                    strokeWidth={2.2}
+                  />
+                ) : (
+                  <Copy
+                    size={17}
+                    color={colors.primaryForeground}
+                    strokeWidth={2}
+                  />
+                )}
+                <Text>{copied ? 'کپی شد' : 'کپی متن'}</Text>
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1"
                 onPress={handleShareText}
-                style={styles.flex}
-              />
+              >
+                <Share2 size={17} color={colors.foreground} strokeWidth={1.85} />
+                <Text>ارسال متن</Text>
+              </Button>
             </View>
           ) : null}
         </View>
       </SafeAreaView>
-    </Modal>
+    </FullSheet>
   );
 };
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  flex: { flex: 1 },
-  body: {
-    flex: 1,
-    padding: 16,
-    gap: 12,
-  },
-  tipCard: {
-    padding: 12,
-  },
-  tipRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  tipText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 21,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  pickBtn: {
-    borderRadius: RADIUS.md,
-  },
-  fileRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 2,
-  },
-  fileName: {
-    flex: 1,
-    fontSize: 13.5,
-    textAlign: 'right',
-  },
-  progressHeader: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 10,
-  },
-  progressTitle: {
-    fontSize: 14,
-    writingDirection: 'rtl',
-  },
-  track: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  errorBox: {
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: 12,
-  },
-  errorText: {
-    fontSize: 13.5,
-    lineHeight: 21,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  resultBox: {
-    flex: 1,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-  },
-  resultContent: {
-    padding: 16,
-    flexGrow: 1,
-  },
-  resultText: {
-    width: '100%',
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  emptyResult: {
-    width: '100%',
-    fontSize: 14,
-    lineHeight: 24,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-    marginTop: 48,
-  },
-  footerActions: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-  },
-});

@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Karo editorial palette: warm paper + ink + cream (#DEDBC8). Hex mirrors live in src/lib/theme.ts. */
+@layer base {
+  :root {
+    --background: 50 27.3% 95.7%; /* #F7F6F1 */
+    --foreground: 0 0% 3.9%; /* #0A0A0A */
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --surface-1: 0 0% 100%; /* #FFFFFF */
+    --surface-2: 48 23.8% 91.8%; /* #EFEDE5 */
+    --surface-3: 48 22.4% 86.9%; /* #E5E2D6 */
+    --primary: 0 0% 3.9%; /* #0A0A0A */
+    --primary-foreground: 52 25% 82.7%; /* #DEDBC8 */
+    --secondary: 48 23.8% 91.8%; /* #EFEDE5 */
+    --secondary-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --muted: 48 23.8% 91.8%; /* #EFEDE5 */
+    --muted-foreground: 48 4.8% 41.2%; /* #6E6C64 */
+    --accent: 52 25% 82.7%; /* #DEDBC8 */
+    --accent-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --brand: 52 25% 82.7%; /* #DEDBC8 */
+    --brand-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --ink: 0 0% 3.9%; /* #0A0A0A */
+    --ink-foreground: 52 25% 82.7%; /* #DEDBC8 */
+    --hero: 52 25% 82.7%; /* #DEDBC8 */
+    --hero-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --hero-accent: 0 0% 3.9%; /* #0A0A0A */
+    --destructive: 0 67% 54.9%; /* #D93F3F */
+    --success: 151 62.8% 35.9%; /* #22955E */
+    --warning: 35 90.4% 44.7%; /* #D9820B */
+    --info: 218 67.5% 54.1%; /* #3B76D9 */
+    --border: 46 19.4% 86.9%; /* #E4E1D7 */
+    --input: 47 16.7% 83.5%; /* #DCD9CE */
+    --ring: 0 0% 3.9%; /* #0A0A0A */
+  }
+
+  .dark:root {
+    --background: 0 0% 0%; /* #000000 */
+    --foreground: 48 31.3% 93.7%; /* #F4F2EA */
+    --card: 0 0% 5.5%; /* #0E0E0E */
+    --card-foreground: 48 31.3% 93.7%; /* #F4F2EA */
+    --surface-1: 0 0% 5.5%; /* #0E0E0E */
+    --surface-2: 0 0% 9%; /* #171717 */
+    --surface-3: 0 0% 12.9%; /* #212121 */
+    --primary: 52 25% 82.7%; /* #DEDBC8 */
+    --primary-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --secondary: 0 0% 10.2%; /* #1A1A1A */
+    --secondary-foreground: 48 31.3% 93.7%; /* #F4F2EA */
+    --muted: 0 0% 9%; /* #171717 */
+    --muted-foreground: 49 4.6% 53.5%; /* #8E8C83 */
+    --accent: 51 9.1% 15.1%; /* #2A2923 */
+    --accent-foreground: 52 25% 82.7%; /* #DEDBC8 */
+    --brand: 52 25% 82.7%; /* #DEDBC8 */
+    --brand-foreground: 0 0% 3.9%; /* #0A0A0A */
+    --ink: 0 0% 5.5%; /* #0E0E0E */
+    --ink-foreground: 52 25% 82.7%; /* #DEDBC8 */
+    --hero: 0 0% 5.5%; /* #0E0E0E */
+    --hero-foreground: 52 25% 82.7%; /* #DEDBC8 */
+    --hero-accent: 52 25% 82.7%; /* #DEDBC8 */
+    --destructive: 0 81.7% 67.8%; /* #F06A6A */
+    --success: 150 53.6% 54.3%; /* #4CC98A */
+    --warning: 36 87.6% 59%; /* #F2A93B */
+    --info: 218 83.4% 69.2%; /* #6FA0F2 */
+    --border: 0 0% 13.7%; /* #232323 */
+    --input: 0 0% 16.5%; /* #2A2A2A */
+    --ring: 52 25% 82.7%; /* #DEDBC8 */
+  }
+}

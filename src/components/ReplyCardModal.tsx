@@ -1,31 +1,39 @@
-import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
-import React, { useEffect, useState } from 'react';
+import {
+  ChevronLeft,
+  Maximize2,
+  Pencil,
+  RotateCw,
+  Square,
+  Volume2,
+  X,
+} from 'lucide-react-native';
+import * as React from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
-  Text,
+  Text as RNText,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { AppTheme } from '../theme/themes';
-import { FONT_FAMILY, RADIUS } from '../theme/themes';
-import { triggerActionHaptic, triggerSelectionHaptic } from '../utils/haptics';
-import {
-  ShadButton,
-  ShadInput,
-  ShadSheetHeader,
-} from './ui/Primitives';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ListGroup } from '@/components/ui/list-group';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { FullSheet } from '@/components/ui/sheet';
+import { Text } from '@/components/ui/text';
+import { CONTENT } from '@/lib/theme';
+import { useThemeColors } from '@/lib/theme-context';
+import { cn } from '@/lib/utils';
 
 interface Props {
   visible: boolean;
   initialText?: string;
   quickPhrases: string[];
-  theme: AppTheme;
   onClose: () => void;
 }
 
@@ -33,15 +41,15 @@ export const ReplyCardModal: React.FC<Props> = ({
   visible,
   initialText = '',
   quickPhrases,
-  theme,
   onClose,
 }) => {
-  const [text, setText] = useState(initialText);
-  const [flipped, setFlipped] = useState(false);
-  const [fullscreenMode, setFullscreenMode] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const colors = useThemeColors();
+  const [text, setText] = React.useState(initialText);
+  const [flipped, setFlipped] = React.useState(false);
+  const [fullscreenMode, setFullscreenMode] = React.useState(false);
+  const [isSpeaking, setIsSpeaking] = React.useState(false);
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (visible && initialText) {
       setText(initialText);
     }
@@ -56,7 +64,7 @@ export const ReplyCardModal: React.FC<Props> = ({
   const handleSpeak = () => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    triggerActionHaptic();
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     if (isSpeaking) {
       void Speech.stop();
@@ -75,7 +83,7 @@ export const ReplyCardModal: React.FC<Props> = ({
   };
 
   const handleSelectPhrase = (phrase: string) => {
-    triggerSelectionHaptic();
+    void Haptics.selectionAsync();
     setText(phrase);
     setFullscreenMode(true);
   };
@@ -84,81 +92,85 @@ export const ReplyCardModal: React.FC<Props> = ({
     text.length > 90 ? 28 : text.length > 45 ? 36 : text.length > 20 ? 44 : 52;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-        <ShadSheetHeader
-          theme={theme}
+    <FullSheet open={visible} onClose={onClose}>
+      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+        <ScreenHeader
           title="پاسخ و نمایش بزرگ"
           subtitle="برای نشان دادن متن به طرف مقابل"
-          onClose={onClose}
-          leftAction={
-            <ShadButton
-              theme={theme}
-              variant={flipped ? 'default' : 'outline'}
-              size="sm"
-              icon="sync-outline"
-              label="۱۸۰°"
+          onBack={onClose}
+          actions={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="چرخش ۱۸۰ درجه صفحه برای طرف مقابل"
               onPress={() => {
-                triggerSelectionHaptic();
+                void Haptics.selectionAsync();
                 setFlipped((f) => !f);
               }}
-              accessibilityLabel="چرخش ۱۸۰ درجه صفحه برای طرف مقابل"
-            />
+              className={cn(
+                'h-10 flex-row items-center gap-1.5 rounded-full px-3.5',
+                flipped
+                  ? 'bg-primary'
+                  : 'bg-surface-2 active:bg-surface-3',
+              )}
+            >
+              <RotateCw
+                size={15}
+                color={flipped ? colors.primaryForeground : colors.foreground}
+                strokeWidth={2}
+              />
+              <Text
+                className={cn(
+                  'text-xs font-semibold',
+                  flipped ? 'text-primary-foreground' : 'text-foreground',
+                )}
+              >
+                ۱۸۰°
+              </Text>
+            </Pressable>
           }
         />
 
         <KeyboardAvoidingView
-          style={styles.flex}
+          className={cn('flex-1 px-5', CONTENT)}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {/* High-contrast display surface */}
+          {/* Karo Hero Display Board: warm cream in light mode, ink + cream in dark mode */}
           <Pressable
             onPress={() => {
               if (text.trim()) {
-                triggerSelectionHaptic();
+                void Haptics.selectionAsync();
                 setFullscreenMode((m) => !m);
               }
             }}
-            style={[
-              styles.board,
-              {
-                backgroundColor: theme.card,
-                borderColor: flipped ? theme.primary : theme.border,
-                transform: [{ rotate: flipped ? '180deg' : '0deg' }],
-              },
-            ]}
+            style={{
+              transform: [{ rotate: flipped ? '180deg' : '0deg' }],
+            }}
+            className={cn(
+              'my-2 flex-1 justify-center rounded-xl border bg-hero p-6 active:opacity-95',
+              flipped ? 'border-primary' : 'border-border',
+            )}
             accessibilityLabel="تخته نمایش بزرگ متن برای طرف مقابل"
           >
             <ScrollView
-              contentContainerStyle={styles.boardScroll}
+              contentContainerClassName="flex-grow justify-center"
               showsVerticalScrollIndicator={false}
             >
               {text.trim().length > 0 ? (
-                <Text
-                  style={[
-                    styles.boardText,
-                    {
-                      color: theme.fg,
-                      fontSize: displayFontSize,
-                      lineHeight: Math.round(displayFontSize * 1.48),
-                      fontFamily: FONT_FAMILY.bold,
-                    },
-                  ]}
+                <RNText
+                  style={{
+                    width: '100%',
+                    textAlign: 'center',
+                    fontFamily: 'IRANYekanX',
+                    fontWeight: '700',
+                    fontSize: displayFontSize,
+                    lineHeight: Math.round(displayFontSize * 1.5),
+                    color: colors.heroForeground,
+                  }}
                 >
                   {text.trim()}
-                </Text>
+                </RNText>
               ) : (
-                <Text
-                  style={[
-                    styles.boardPlaceholder,
-                    { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                  ]}
-                >
+                <Text className="w-full text-center text-base text-hero-foreground/65">
                   متن خود را پایین بنویسید یا یک جمله آماده انتخاب کنید تا با
                   حروف بزرگ نمایش داده شود.
                 </Text>
@@ -166,12 +178,7 @@ export const ReplyCardModal: React.FC<Props> = ({
             </ScrollView>
 
             {text.trim().length > 0 ? (
-              <Text
-                style={[
-                  styles.boardHint,
-                  { color: theme.mutedFg, fontFamily: FONT_FAMILY.regular },
-                ]}
-              >
+              <Text className="mt-3 w-full text-center text-xs text-hero-foreground/60">
                 {fullscreenMode
                   ? 'برای ویرایش دوباره، روی کادر لمس کنید'
                   : 'لمس برای تمام‌صفحه · دکمه ۱۸۰° صفحه را می‌چرخاند'}
@@ -180,217 +187,122 @@ export const ReplyCardModal: React.FC<Props> = ({
           </Pressable>
 
           {!fullscreenMode ? (
-            <View style={styles.editorSection}>
-              <ShadInput
-                theme={theme}
+            <View className="max-h-[52%] gap-3 pb-3 pt-1">
+              <Input
                 value={text}
                 onChangeText={setText}
                 placeholder="پیام خود را بنویسید..."
                 multiline
-                style={styles.multilineInput}
-                leftSlot={
+                containerClassName="min-h-[52px] max-h-24 py-2.5"
+                end={
                   text.length > 0 ? (
                     <Pressable
                       onPress={() => {
-                        triggerSelectionHaptic();
+                        void Haptics.selectionAsync();
                         setText('');
                       }}
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel="پاک کردن متن"
+                      className="h-7 w-7 items-center justify-center rounded-full bg-surface-2"
                     >
-                      <Ionicons
-                        name="close-circle"
-                        size={20}
-                        color={theme.mutedFg}
-                      />
+                      <X size={15} color={colors.mutedForeground} />
                     </Pressable>
                   ) : null
                 }
               />
 
-              <View style={styles.actionsRow}>
-                <ShadButton
-                  theme={theme}
-                  variant="default"
-                  icon="expand-outline"
-                  label="نمایش بزرگ"
+              <View className="flex-row gap-2.5">
+                <Button
+                  className="flex-1"
                   disabled={!text.trim()}
-                  onPress={() => {
-                    triggerActionHaptic();
-                    setFullscreenMode(true);
-                  }}
-                  style={styles.flex}
-                />
-                <ShadButton
-                  theme={theme}
-                  variant={isSpeaking ? 'destructive' : 'outline'}
-                  icon={
-                    isSpeaking ? 'stop-circle-outline' : 'volume-high-outline'
-                  }
-                  label={isSpeaking ? 'توقف صدا' : 'خواندن با صدا'}
+                  onPress={() => setFullscreenMode(true)}
+                >
+                  <Maximize2
+                    size={17}
+                    color={colors.primaryForeground}
+                    strokeWidth={2}
+                  />
+                  <Text>نمایش بزرگ</Text>
+                </Button>
+                <Button
+                  variant={isSpeaking ? 'destructive' : 'secondary'}
+                  className="flex-1"
                   disabled={!text.trim()}
                   onPress={handleSpeak}
-                  style={styles.flex}
-                />
+                >
+                  {isSpeaking ? (
+                    <Square size={16} color="#FFFFFF" fill="#FFFFFF" />
+                  ) : (
+                    <Volume2
+                      size={18}
+                      color={colors.foreground}
+                      strokeWidth={1.85}
+                    />
+                  )}
+                  <Text>{isSpeaking ? 'توقف صدا' : 'خواندن با صدا'}</Text>
+                </Button>
               </View>
 
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: theme.mutedFg, fontFamily: FONT_FAMILY.medium },
-                ]}
-              >
+              <Text variant="caption" className="mt-1 font-medium">
                 جملات آماده
               </Text>
 
               <ScrollView
-                style={styles.phrasesList}
-                contentContainerStyle={styles.phrasesContent}
+                className="max-h-44"
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                {quickPhrases.map((phrase, idx) => (
-                  <Pressable
-                    key={`${idx}-${phrase}`}
-                    onPress={() => handleSelectPhrase(phrase)}
-                    style={({ pressed }) => [
-                      styles.phraseRow,
-                      {
-                        backgroundColor: theme.secondary,
-                        borderColor: theme.border,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`انتخاب جمله آماده: ${phrase}`}
-                  >
-                    <Text
-                      style={[
-                        styles.phraseText,
-                        { color: theme.fg, fontFamily: FONT_FAMILY.regular },
-                      ]}
+                <ListGroup>
+                  {quickPhrases.map((phrase, idx) => (
+                    <Pressable
+                      key={`${idx}-${phrase}`}
+                      onPress={() => handleSelectPhrase(phrase)}
+                      className="flex-row items-center justify-between gap-3 px-4 py-3 active:bg-surface-2"
+                      accessibilityRole="button"
+                      accessibilityLabel={`انتخاب جمله آماده: ${phrase}`}
                     >
-                      {phrase}
-                    </Text>
-                    <Ionicons
-                      name="chevron-back"
-                      size={16}
-                      color={theme.mutedFg}
-                    />
-                  </Pressable>
-                ))}
+                      <Text className="flex-1 text-sm">{phrase}</Text>
+                      <ChevronLeft
+                        size={16}
+                        color={colors.mutedForeground}
+                        strokeWidth={1.85}
+                      />
+                    </Pressable>
+                  ))}
+                </ListGroup>
               </ScrollView>
             </View>
           ) : (
-            <View style={styles.fullscreenFooter}>
-              <ShadButton
-                theme={theme}
-                variant="outline"
-                icon="create-outline"
-                label="ویرایش پیام"
+            <View className="flex-row gap-2.5 py-3">
+              <Button
+                variant="secondary"
+                className="flex-1"
                 onPress={() => setFullscreenMode(false)}
-                style={styles.flex}
-              />
-              <ShadButton
-                theme={theme}
+              >
+                <Pencil size={17} color={colors.foreground} strokeWidth={1.85} />
+                <Text>ویرایش پیام</Text>
+              </Button>
+              <Button
                 variant={isSpeaking ? 'destructive' : 'default'}
-                icon={
-                  isSpeaking ? 'stop-circle-outline' : 'volume-high-outline'
-                }
-                label={isSpeaking ? 'توقف صدا' : 'خواندن با صدا'}
+                className="flex-1"
                 onPress={handleSpeak}
-                style={styles.flex}
-              />
+              >
+                {isSpeaking ? (
+                  <Square size={16} color="#FFFFFF" fill="#FFFFFF" />
+                ) : (
+                  <Volume2
+                    size={18}
+                    color={colors.primaryForeground}
+                    strokeWidth={2}
+                  />
+                )}
+                <Text>{isSpeaking ? 'توقف صدا' : 'خواندن با صدا'}</Text>
+              </Button>
             </View>
           )}
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </Modal>
+    </FullSheet>
   );
 };
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  flex: { flex: 1 },
-  board: {
-    flex: 1,
-    margin: 16,
-    borderRadius: RADIUS.xl,
-    borderWidth: 1,
-    padding: 22,
-    justifyContent: 'center',
-  },
-  boardScroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  boardText: {
-    width: '100%',
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-  boardPlaceholder: {
-    width: '100%',
-    fontSize: 15,
-    lineHeight: 26,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-  boardHint: {
-    width: '100%',
-    fontSize: 12,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-    marginTop: 12,
-  },
-  editorSection: {
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-    gap: 10,
-    maxHeight: '52%',
-  },
-  multilineInput: {
-    minHeight: 44,
-    maxHeight: 88,
-  },
-  actionsRow: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-  },
-  fullscreenFooter: {
-    flexDirection: 'row-reverse',
-    gap: 10,
-    padding: 16,
-  },
-  sectionLabel: {
-    fontSize: 12.5,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-    marginTop: 2,
-  },
-  phrasesList: {
-    maxHeight: 168,
-  },
-  phrasesContent: {
-    gap: 8,
-    paddingBottom: 6,
-  },
-  phraseRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  phraseText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-});

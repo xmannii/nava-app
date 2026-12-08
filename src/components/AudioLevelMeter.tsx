@@ -1,29 +1,28 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import type { AppTheme } from '../theme/themes';
-import { FONT_FAMILY } from '../theme/themes';
-import type { AudioMetrics } from '../types';
+import * as React from 'react';
+import { View } from 'react-native';
+
+import { Text } from '@/components/ui/text';
+import { useThemeColors } from '@/lib/theme-context';
+import type { AudioMetrics } from '@/types';
 
 interface Props {
   isListening: boolean;
   metrics: AudioMetrics;
-  theme: AppTheme;
   reducedMotion: boolean;
 }
 
 const BAR_WEIGHTS = [0.45, 0.85, 1.0, 0.72, 0.48];
 
 /**
- * Whisper-minimal live acoustic strip (shadcn/ui style):
- * Hidden completely when idle so the caption canvas breathes.
- * Shows compact animated micro-bars + concise acoustic feedback when listening.
+ * Karo-styled acoustic feedback strip: hidden when idle so the caption canvas breathes.
  */
 export const AudioLevelMeter: React.FC<Props> = ({
   isListening,
   metrics,
-  theme,
   reducedMotion,
 }) => {
+  const colors = useThemeColors();
+
   if (!isListening) {
     return null;
   }
@@ -33,48 +32,56 @@ export const AudioLevelMeter: React.FC<Props> = ({
       case 'too-quiet':
         return {
           label: 'صدا ضعیف است — گوشی را نزدیک‌تر بگیرید',
-          color: theme.warning,
+          color: colors.warning,
         };
       case 'loud':
         return {
           label: 'صدای محیط زیاد است',
-          color: theme.warning,
+          color: colors.warning,
         };
       case 'good':
         return {
           label: 'دریافت شفاف صدا',
-          color: theme.success,
+          color: colors.success,
         };
       case 'silent':
       default:
         return {
           label: 'منتظر شروع صحبت...',
-          color: theme.mutedFg,
+          color: colors.mutedForeground,
         };
     }
   })();
 
   const barColor =
     metrics.status === 'good'
-      ? theme.success
+      ? colors.success
       : metrics.status === 'too-quiet' || metrics.status === 'loud'
-        ? theme.warning
-        : theme.fg;
+        ? colors.warning
+        : colors.primary;
 
   return (
     <View
-      style={[
-        styles.strip,
-        {
-          borderBottomColor: theme.border,
-          backgroundColor: theme.bg,
-        },
-      ]}
+      className="mx-5 mb-2 flex-row items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5"
       accessible
       accessibilityRole="text"
       accessibilityLabel={feedback.label}
     >
-      <View style={styles.barsRow}>
+      <View className="flex-1 flex-row items-center gap-2">
+        <View
+          className="h-2 w-2 rounded-full"
+          style={{ backgroundColor: feedback.color }}
+        />
+        <Text
+          className="flex-1 text-xs font-medium"
+          style={{ color: feedback.color }}
+          numberOfLines={1}
+        >
+          {feedback.label}
+        </Text>
+      </View>
+
+      <View className="h-[18px] flex-row items-center gap-[3px]">
         {BAR_WEIGHTS.map((weight, idx) => {
           const active = reducedMotion
             ? metrics.status === 'silent'
@@ -85,56 +92,16 @@ export const AudioLevelMeter: React.FC<Props> = ({
           return (
             <View
               key={idx}
-              style={[
-                styles.bar,
-                {
-                  height,
-                  backgroundColor: barColor,
-                  opacity: metrics.status === 'silent' ? 0.35 : 0.95,
-                },
-              ]}
+              className="w-[3px] rounded-full"
+              style={{
+                height,
+                backgroundColor: barColor,
+                opacity: metrics.status === 'silent' ? 0.35 : 0.95,
+              }}
             />
           );
         })}
       </View>
-
-      <Text
-        style={[
-          styles.label,
-          { color: feedback.color, fontFamily: FONT_FAMILY.medium },
-        ]}
-        numberOfLines={1}
-      >
-        {feedback.label}
-      </Text>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  strip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-  },
-  barsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 18,
-    gap: 3,
-  },
-  bar: {
-    width: 3,
-    borderRadius: 2,
-  },
-  label: {
-    flex: 1,
-    fontSize: 12.5,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-});
