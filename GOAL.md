@@ -44,6 +44,13 @@ A Deaf Persian user should be able to pull out their phone anywhere — in a doc
 - [ ] **Cleanup unused legacy dependencies**:
   - Remove `@expo-google-fonts/vazirmatn` and `@expo/vector-icons` from `package.json` once confirmed nothing imports them.
 
+### Phase 1.5 — Offline Speaker Diarization (Key Differentiator — Next Up!)
+- [ ] **Live Streaming Speaker Diarization** (`گوینده ۱`, `گوینده ۲`, ... with subtle color pills & tap-to-rename like `دکتر` / `استاد` / `مامان`):
+  - **Already available natively**: `com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor`, `SpeakerEmbeddingManager`, `OfflineSpeakerDiarization`, and `AudioTagging` are already compiled inside the bundled `sherpa-onnx` Android AAR (`classes.jar`).
+  - Expose via a lightweight Expo config plugin Kotlin module (`plugins/withSpeakerDiarization.js`, similar to `withAudioShareIntent.js`) — zero C++ builds required.
+  - Pair with a compact language-agnostic speaker embedding ONNX model (~15–25 MB, e.g., `nemo_en_titanet_small` or `3dspeaker_speech_eres2net_base`), running once per utterance (~15–40 ms on phone CPU) with online cosine-similarity clustering and short-utterance smoothing.
+- [ ] **Voice-Note / Recorded Audio Diarization**: Use `OfflineSpeakerDiarization` (pyannote segmentation ~5 MB + same speaker embedding model) in `AudioTranscribeModal` to label speakers in multi-person voice notes and recorded meetings.
+
 ### Phase 2 — Persian ASR Quality & Real-World Robustness
 - [ ] **Field-test & tune live streaming quality**:
   - Evaluate endpoint silence thresholds (`rule1/2/3MinTrailingSilence`) so pauses feel natural in conversational Persian without cutting mid-sentence.
