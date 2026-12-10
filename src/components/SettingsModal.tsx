@@ -10,6 +10,7 @@ import {
   Minus,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Type,
   Vibrate,
@@ -26,6 +27,7 @@ import {
 
 import appConfig from '../../app.json';
 
+import { requestAddQuickSettingsTile } from '@/asr/liveCaptionService';
 import { ASR_MODELS } from '@/asr/models';
 import { NavaMark } from '@/components/NavaMark';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +57,7 @@ interface Props {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onDeleteLocalModel: () => void;
   onReplayOnboarding: () => void;
+  onNotify: (message: string) => void;
   onClose: () => void;
 }
 
@@ -89,6 +92,7 @@ export const SettingsModal: React.FC<Props> = ({
   onUpdateSettings,
   onDeleteLocalModel,
   onReplayOnboarding,
+  onNotify,
   onClose,
 }) => {
   const colors = useThemeColors();
@@ -133,6 +137,20 @@ export const SettingsModal: React.FC<Props> = ({
     });
     if (confirmed) {
       onDeleteLocalModel();
+    }
+  };
+
+  const handleAddQuickTile = async () => {
+    void Haptics.selectionAsync();
+    const result = await requestAddQuickSettingsTile();
+    if (result === 'added') {
+      onNotify('دکمه «زیرنویس نوا» به نوار سریع اندروید اضافه شد');
+    } else if (result === 'already_added') {
+      onNotify('دکمه «زیرنویس نوا» قبلاً به نوار سریع اضافه شده است');
+    } else if (result === 'manual') {
+      onNotify(
+        'نوار بالای گوشی را دو بار پایین بکشید، «ویرایش» را بزنید و «زیرنویس نوا» را اضافه کنید',
+      );
     }
   };
 
@@ -526,6 +544,35 @@ export const SettingsModal: React.FC<Props> = ({
                       onChange={(v) => onUpdateSettings({ reducedMotion: v })}
                     />
                   </ListGroup>
+                </Section>
+
+                <Section title="شروع سریع اندروید">
+                  <Card className="flex-row items-center justify-between gap-3">
+                    <View className="flex-1 flex-row items-center gap-3">
+                      <View className="h-9 w-9 items-center justify-center rounded-xl bg-surface-2">
+                        <SlidersHorizontal
+                          size={17}
+                          color={colors.foreground}
+                          strokeWidth={1.9}
+                        />
+                      </View>
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-sm font-semibold">
+                          دکمه سریع نوار اعلان
+                        </Text>
+                        <Text variant="caption">
+                          شروع زیرنویس با یک لمس از بالای صفحه
+                        </Text>
+                      </View>
+                    </View>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={handleAddQuickTile}
+                    >
+                      <Text>افزودن</Text>
+                    </Button>
+                  </Card>
                 </Section>
               </>
             ) : null}

@@ -1223,8 +1223,8 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
             />
             <DockActionItem
               icon={PictureInPicture2}
-              label="شناور"
-              accessibilityLabel="پنجره شناور، پس‌زمینه و صدای داخلی گوشی"
+              label="روی صفحه"
+              accessibilityLabel="زیرنویس روی صفحه، پس‌زمینه و صدای داخلی گوشی"
               active={bgState.running}
               onPress={() => {
                 void Haptics.selectionAsync();
@@ -1303,6 +1303,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
           setSettingsModalVisible(false);
           onUpdateSettings({ onboardingCompleted: false });
         }}
+        onNotify={showToast}
         onClose={() => setSettingsModalVisible(false)}
       />
 
