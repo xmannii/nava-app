@@ -1,6 +1,13 @@
 {
-  "name": "app",
-  "version": "1.0.0",
+  "name": "nava-app",
+  "version": "1.5.0",
+  "description": "100% free, 100% offline Persian live-captioning Android app for Deaf and Hard-of-Hearing users by Nimruz (nimruz.site).",
+  "license": "Apache-2.0",
+  "homepage": "https://nimruz.site",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xmannii/nava-app.git"
+  },
   "main": "index.ts",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -39,6 +46,8 @@
   },
   "scripts": {
     "postinstall": "node scripts/patch-sherpa-onnx.js",
+    "download-model": "node scripts/download-model.js",
+    "typecheck": "tsc --noEmit",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
