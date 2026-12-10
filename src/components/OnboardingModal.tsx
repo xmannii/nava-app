@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Cpu,
   Mic,
+  PictureInPicture2,
   Plus,
   WifiOff,
   X,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import {
+  AppState,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -21,8 +23,14 @@ import {
   View,
 } from 'react-native';
 
+import {
+  getLiveCaptionCapabilities,
+  requestNotificationPermission,
+  requestOverlayPermission,
+} from '@/asr/liveCaptionService';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { NavaMark } from '@/components/NavaMark';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -60,14 +68,31 @@ export const OnboardingModal: React.FC<Props> = ({
   const [step, setStep] = React.useState(0);
   const [nameInput, setNameInput] = React.useState('');
   const [requestingMic, setRequestingMic] = React.useState(false);
+  const [overlayGranted, setOverlayGranted] = React.useState(false);
+
+  const refreshOverlayCap = React.useCallback(async () => {
+    const caps = await getLiveCaptionCapabilities();
+    setOverlayGranted(caps.overlayGranted);
+  }, []);
 
   React.useEffect(() => {
     if (visible) {
       setStep(0);
       setNameInput('');
       setRequestingMic(false);
+      void refreshOverlayCap();
     }
-  }, [visible]);
+  }, [visible, refreshOverlayCap]);
+
+  React.useEffect(() => {
+    if (!visible) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshOverlayCap();
+      }
+    });
+    return () => sub.remove();
+  }, [visible, refreshOverlayCap]);
 
   const addKeyword = () => {
     const kw = nameInput.trim();
@@ -106,6 +131,7 @@ export const OnboardingModal: React.FC<Props> = ({
             buttonNegative: 'بعداً',
           },
         );
+        await requestNotificationPermission();
       } catch {
         // Non-fatal: permission will be requested again when user taps Start
       } finally {
@@ -217,14 +243,14 @@ export const OnboardingModal: React.FC<Props> = ({
                     description="صدای شما هرگز به اینترنت یا هیچ سروری ارسال نمی‌شود."
                   />
                   <FeatureRow
-                    icon={Zap}
-                    title="زیرنویس زنده و روان"
-                    description="صحبت‌های اطراف را هم‌زمان با حروف خوانا روی صفحه ببینید."
+                    icon={PictureInPicture2}
+                    title="زیرنویس روی همه برنامه‌ها"
+                    description="زیرنویس زنده برای گفتگوی اطراف، یوتیوب، اینستاگرام و ویس تلگرام — حتی در پس‌زمینه."
                   />
                   <FeatureRow
                     icon={Bell}
                     title="هشدار نام و کلمات مهم"
-                    description="هر وقت نام شما صدا زده شود، با لرزش و فلش صفحه مطلع می‌شوید."
+                    description="هر وقت نام شما صدا زده شود، حتی در حالت قفل صفحه با لرزش و اعلان مطلع می‌شوید."
                   />
                 </View>
               </View>
@@ -525,24 +551,67 @@ export const OnboardingModal: React.FC<Props> = ({
                   ) : null}
                 </Card>
 
-                <View className="flex-row items-start gap-3 rounded-2xl border border-border bg-card/80 p-4">
-                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-2">
-                    <Mic
-                      size={18}
-                      color={colors.foreground}
-                      strokeWidth={1.9}
-                    />
+                <Card className="gap-3">
+                  <View className="flex-row items-center justify-between gap-3">
+                    <View className="flex-1 flex-row items-center gap-3">
+                      <View className="h-9 w-9 items-center justify-center rounded-xl bg-surface-2">
+                        <PictureInPicture2
+                          size={18}
+                          color={colors.foreground}
+                          strokeWidth={1.9}
+                        />
+                      </View>
+                      <View className="flex-1 gap-0.5">
+                        <Text className="text-sm font-semibold">
+                          زیرنویس روی برنامه‌ها (اختیاری)
+                        </Text>
+                        <Text variant="caption">
+                          برای پنجره شناور روی یوتیوب، تلگرام و...
+                        </Text>
+                      </View>
+                    </View>
+                    {overlayGranted ? (
+                      <Badge variant="success">
+                        <Check size={12} color={colors.success} strokeWidth={3} />
+                        <Text>فعال</Text>
+                      </Badge>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          void requestOverlayPermission().then((ok) => {
+                            if (ok) void refreshOverlayCap();
+                          });
+                        }}
+                      >
+                        <Text>فعالسازی</Text>
+                      </Button>
+                    )}
                   </View>
-                  <View className="flex-1 gap-0.5">
-                    <Text className="text-sm font-semibold">
-                      دسترسی میکروفون
-                    </Text>
-                    <Text variant="muted" className="text-xs leading-5">
-                      در مرحله آخر، برای شروع زیرنویس زنده اجازه دسترسی میکروفون
-                      درخواست می‌شود. تمام پردازش روی گوشی است.
-                    </Text>
+
+                  <View className="h-px bg-border" />
+
+                  <View className="flex-row items-start gap-3">
+                    <View className="h-9 w-9 items-center justify-center rounded-xl bg-surface-2">
+                      <Mic
+                        size={18}
+                        color={colors.foreground}
+                        strokeWidth={1.9}
+                      />
+                    </View>
+                    <View className="flex-1 gap-0.5">
+                      <Text className="text-sm font-semibold">
+                        دسترسی میکروفون و اعلان
+                      </Text>
+                      <Text variant="muted" className="text-xs leading-5">
+                        در مرحله آخر برای شروع زیرنویس زنده و هشدار پس‌زمینه
+                        درخواست می‌شود. تمام پردازش روی گوشی است.
+                      </Text>
+                    </View>
                   </View>
-                </View>
+                </Card>
               </View>
             ) : null}
           </View>
