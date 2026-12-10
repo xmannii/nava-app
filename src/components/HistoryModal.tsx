@@ -14,7 +14,6 @@ import {
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,7 +26,7 @@ import { FullSheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { confirmDialog } from '@/lib/dialog';
 import { CONTENT } from '@/lib/theme';
-import { useThemeColors } from '@/lib/theme-context';
+import { useSafePadding, useThemeColors } from '@/lib/theme-context';
 import { cn } from '@/lib/utils';
 import type { SavedSession } from '@/types';
 import { triggerActionHaptic, triggerSuccessHaptic } from '@/utils/haptics';
@@ -54,6 +53,7 @@ export const HistoryModal: React.FC<Props> = ({
   onClose,
 }) => {
   const colors = useThemeColors();
+  const safe = useSafePadding();
   const [query, setQuery] = React.useState('');
   const [filterTab, setFilterTab] = React.useState<'all' | 'bookmarked'>('all');
   const [selectedSession, setSelectedSession] =
@@ -122,7 +122,10 @@ export const HistoryModal: React.FC<Props> = ({
         }
       }}
     >
-      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+      <View
+        className="flex-1 bg-background"
+        style={{ paddingTop: safe.top, paddingBottom: safe.bottom }}
+      >
         <ScreenHeader
           title={selectedSession ? 'متن گفتگو' : 'تاریخچه آفلاین'}
           subtitle={
@@ -362,7 +365,7 @@ export const HistoryModal: React.FC<Props> = ({
             </ScrollView>
           </View>
         )}
-      </SafeAreaView>
+      </View>
     </FullSheet>
   );
 };

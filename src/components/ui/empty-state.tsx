@@ -34,10 +34,11 @@ export function EmptyState({
         {ghost === 'captions' ? <GhostCaptions /> : <GhostRows />}
       </View>
       <View
-        className={cn(
-          '-mt-7 h-14 w-14 items-center justify-center rounded-full border-4 border-background',
-          activeIconTone === 'success' ? 'bg-success' : 'bg-primary',
-        )}
+        style={{
+          backgroundColor:
+            activeIconTone === 'success' ? colors.success : colors.primary,
+        }}
+        className="-mt-7 h-14 w-14 items-center justify-center rounded-full border-4 border-background"
       >
         <Icon
           size={22}

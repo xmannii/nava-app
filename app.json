@@ -20,7 +20,7 @@
     "android": {
       "package": "ir.nimruz.nava",
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#E59A1A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -101,7 +101,8 @@
         }
       ],
       "./plugins/withBundledModels",
-      "./plugins/withAudioShareIntent"
+      "./plugins/withAudioShareIntent",
+      "./plugins/withReleaseOptimization"
     ]
   }
 }

@@ -1,4 +1,4 @@
-export type ThemeId = 'oled' | 'high-contrast-yellow' | 'warm-daylight';
+export type ThemeId = 'oled' | 'warm-daylight';
 
 export type LineSpacingPreset = 'compact' | 'comfortable' | 'spacious';
 
@@ -39,7 +39,7 @@ export interface AppSettings {
   reducedMotion: boolean;
   autoStartListening: boolean;
   incognitoMode: boolean;
-  quickPhrases: string[];
+  onboardingCompleted: boolean;
   selectedModelId: string;
   decodingMethod: 'greedy_search' | 'modified_beam_search';
 }

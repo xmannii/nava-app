@@ -1,4 +1,3 @@
-import { vars } from 'nativewind';
 import type { LineSpacingPreset, ThemeId } from '../types';
 
 export interface ThemeColors {
@@ -105,76 +104,12 @@ export const THEME: Record<ThemeId, ThemeColors> = {
     bookmarkAccent: '#0A0A0A',
     flashBorder: '#D9820B',
   },
-  'high-contrast-yellow': {
-    id: 'high-contrast-yellow',
-    nameFa: 'کنتراست بالا (زرد)',
-    shortNameFa: 'کنتراست بالا',
-    colorScheme: 'dark',
-    statusBarStyle: 'light',
-    background: '#000000',
-    foreground: '#FFFFFF',
-    tentativeForeground: '#D4D4D8',
-    card: '#0A0A0A',
-    surface1: '#0A0A0A',
-    surface2: '#171717',
-    surface3: '#262626',
-    primary: '#FFE600',
-    primaryForeground: '#000000',
-    muted: '#171717',
-    mutedForeground: '#D4D4D8',
-    brand: '#FFE600',
-    brandForeground: '#000000',
-    ink: '#0A0A0A',
-    hero: '#0A0A0A',
-    heroForeground: '#FFE600',
-    heroAccent: '#FFE600',
-    border: '#4A4A4A',
-    destructive: '#FF5C5C',
-    success: '#4ADE80',
-    warning: '#FFE600',
-    info: '#60A5FA',
-    keywordBg: '#FFE600',
-    keywordFg: '#000000',
-    bookmarkBg: '#1F1B00',
-    bookmarkAccent: '#FFE600',
-    flashBorder: '#FFE600',
-  },
 };
 
 export const THEME_LIST: ThemeColors[] = [
   THEME.oled,
   THEME['warm-daylight'],
-  THEME['high-contrast-yellow'],
 ];
-
-/** CSS variable overrides applied at the root when High-Contrast Yellow mode is active. */
-export const HIGH_CONTRAST_VARS = vars({
-  '--background': '0 0% 0%',
-  '--foreground': '0 0% 100%',
-  '--card': '0 0% 4%',
-  '--card-foreground': '0 0% 100%',
-  '--surface-1': '0 0% 4%',
-  '--surface-2': '0 0% 9%',
-  '--surface-3': '0 0% 15%',
-  '--primary': '54 100% 50%',
-  '--primary-foreground': '0 0% 0%',
-  '--secondary': '0 0% 11%',
-  '--secondary-foreground': '0 0% 100%',
-  '--muted': '0 0% 9%',
-  '--muted-foreground': '240 5% 84%',
-  '--accent': '54 100% 12%',
-  '--accent-foreground': '54 100% 50%',
-  '--brand': '54 100% 50%',
-  '--brand-foreground': '0 0% 0%',
-  '--ink': '0 0% 4%',
-  '--ink-foreground': '54 100% 50%',
-  '--hero': '0 0% 4%',
-  '--hero-foreground': '54 100% 50%',
-  '--hero-accent': '54 100% 50%',
-  '--border': '0 0% 29%',
-  '--input': '0 0% 34%',
-  '--ring': '54 100% 50%',
-});
 
 export const LINE_SPACING_MULTIPLIER: Record<LineSpacingPreset, number> = {
   compact: 1.4,

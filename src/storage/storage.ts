@@ -6,14 +6,6 @@ const SETTINGS_KEY = '@nava/settings/v1';
 const HISTORY_KEY = '@nava/history/v1';
 const MAX_SAVED_SESSIONS = 60;
 
-export const DEFAULT_QUICK_PHRASES: string[] = [
-  'من ناشنوا / کم‌شنوا هستم. لطفاً کمی آهسته‌تر و رو به گوشی صحبت کنید.',
-  'ببخشید متوجه نشدم، ممکن است دوباره تکرار کنید؟',
-  'لطفاً روی گوشی یا کاغذ بنویسید.',
-  'ممنونم از صبر و همکاری شما.',
-  'لطفاً شماره نوبت یا آدرس را آرام بگویید.',
-];
-
 export const DEFAULT_KEYWORDS: string[] = ['نوبت', 'شماره', 'اورژانس'];
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -28,7 +20,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reducedMotion: false,
   autoStartListening: false,
   incognitoMode: false,
-  quickPhrases: DEFAULT_QUICK_PHRASES,
+  onboardingCompleted: false,
   selectedModelId: DEFAULT_MODEL_ID,
   decodingMethod: 'greedy_search',
 };
@@ -38,16 +30,17 @@ export async function loadSettings(): Promise<AppSettings> {
     const raw = await AsyncStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const validTheme =
+      parsed.theme === 'oled' || parsed.theme === 'warm-daylight'
+        ? parsed.theme
+        : DEFAULT_SETTINGS.theme;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      theme: validTheme,
       keywords: Array.isArray(parsed.keywords)
         ? parsed.keywords
         : DEFAULT_SETTINGS.keywords,
-      quickPhrases:
-        Array.isArray(parsed.quickPhrases) && parsed.quickPhrases.length > 0
-          ? parsed.quickPhrases
-          : DEFAULT_SETTINGS.quickPhrases,
     };
   } catch {
     return DEFAULT_SETTINGS;

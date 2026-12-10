@@ -49,3 +49,20 @@ Chronological log of major milestones, technical discoveries, bugs fixed, and de
 
 ### Verification
 - Confirmed live offline Persian streaming speech-to-text works on user's Samsung Galaxy A54 (*"ok it works"*).
+
+---
+
+## 2026-12-10 — Milestone 3: v1 UX Polish, Brand Identity («نقطهٔ نوا»), Onboarding & Release Shrinking
+
+### Fixes & UX Redesign
+- **Fixed Hermes JS freeze / OOM**: Replaced `useColorScheme().setColorScheme()` in `useEffect` (which returned a new reference every render in NativeWind v4) with imperative `colorScheme.set()` in `src/lib/theme-context.tsx`, and added `useSafePadding()` (`Math.max(insets.top, StatusBar.currentHeight)`) so Android edge-to-edge headers never collide with the status bar.
+- **Simplified themes**: Removed the high-contrast yellow theme (`high-contrast-yellow`) and auto-migrated stored settings back to `oled` / `warm-daylight`.
+- **Focused transcription home**: Removed the unused Reply/TTS modal (`ReplyCardModal.tsx`), centered a large circular **شروع شنیدن** button with a calm bottom tagline when idle, added **ادامه شنیدن** + **شروع جدید** side by side after stopping, and added soft blueish-purple ambient cloud lighting (`AmbientBackdrop.tsx`).
+- **Live inline Quick Display (`نمایش`)**: Replaced the dimmed modal with an inline dock drawer featuring 1-tap size presets (`کوچک / متوسط / بزرگ / خیلی بزرگ`), fine `-`/`+` stepper, line spacing, and 1-tap theme toggle while keeping live captions 100% visible above.
+- **Tabbed Settings & About**: Organized Settings into 4 focused tabs (`نمایش`, `هشدارها`, `سیستم`, `درباره`) with `nimruz.site` mission, dynamic app version, and heartfelt credit to Reza (`Reza2kn`, Shenava-Rizeh).
+- **True Persian (Jalali) calendar**: Added deterministic `gregorianToJalali()` in `src/utils/persian.ts` so History dates always display true Persian months on Android Hermes.
+- **4-step interactive Onboarding (`OnboardingModal.tsx`)**: Welcome, live readability/theme setup, phone-performance decoding mode picker (`سریع و سبک` vs `دقیق‌تر Beam`), and name-alert + Android microphone permission.
+
+### Brand Identity & Release Optimization
+- Created **نقطهٔ نوا** (`#E59A1A` Saffron Gold on `#0B0B0D` Obsidian) lightweight brand kit in `../nava-brand/` (`board.png`, SVG suite, 3D amber-glass symbol) and applied all 6 production Android icon/adaptive-icon/splash/favicon PNGs to `app/assets/` + `NavaMark.tsx` in-app.
+- Removed unused packages (`@expo-google-fonts/vazirmatn`, `@expo/vector-icons`, `expo-speech`) and added `plugins/withReleaseOptimization.js` (ProGuard keep rules for `sherpa-onnx` JNI) for slim `arm64-v8a` Release APK builds (`enableMinifyInReleaseBuilds`, `enableShrinkResourcesInReleaseBuilds`, `expo.useLegacyPackaging`).

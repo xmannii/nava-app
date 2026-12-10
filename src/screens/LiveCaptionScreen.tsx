@@ -9,18 +9,19 @@ import { StatusBar } from 'expo-status-bar';
 import {
   AlertCircle,
   Bell,
-  Check,
   FileAudio,
   History,
-  MessageSquareText,
   Mic,
   Minus,
+  Moon,
   Plus,
-  SlidersHorizontal,
+  Settings,
   Square,
+  Sun,
   Trash2,
   Type,
   X,
+  type LucideIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
 import {
@@ -31,10 +32,6 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
 import type { ModelPathConfig } from 'react-native-sherpa-onnx';
 
 import {
@@ -49,21 +46,25 @@ import {
   subscribeToSharedAudio,
 } from '@/asr/shareIntent';
 import { NavaAsrController } from '@/asr/streamingEngine';
+import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AudioLevelMeter } from '@/components/AudioLevelMeter';
 import { AudioTranscribeModal } from '@/components/AudioTranscribeModal';
 import { CaptionView } from '@/components/CaptionView';
 import { HistoryModal } from '@/components/HistoryModal';
 import { ModelSetupBanner } from '@/components/ModelSetupBanner';
-import { ReplyCardModal } from '@/components/ReplyCardModal';
+import { NavaMark } from '@/components/NavaMark';
+import { OnboardingModal } from '@/components/OnboardingModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { Badge } from '@/components/ui/badge';
 import { DialogHost } from '@/components/ui/dialog-host';
-import { HeaderIconButton } from '@/components/ui/screen-header';
 import { Segmented } from '@/components/ui/segmented';
-import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
-import { CONTENT, THEME_LIST } from '@/lib/theme';
-import { NavaThemeProvider, useThemeColors } from '@/lib/theme-context';
+import { CONTENT, LINE_SPACING_MULTIPLIER } from '@/lib/theme';
+import {
+  NavaThemeProvider,
+  useSafePadding,
+  useThemeColors,
+} from '@/lib/theme-context';
 import { cn } from '@/lib/utils';
 import {
   clearAllHistory,
@@ -108,6 +109,13 @@ const LINE_SPACING_SEGMENTS: Array<{ value: LineSpacingPreset; label: string }> 
   { value: 'compact', label: 'فشرده' },
   { value: 'comfortable', label: 'راحت' },
   { value: 'spacious', label: 'خیلی باز' },
+];
+
+const FONT_SIZE_PRESETS: Array<{ label: string; size: number }> = [
+  { label: 'کوچک', size: 22 },
+  { label: 'متوسط', size: 28 },
+  { label: 'بزرگ', size: 36 },
+  { label: 'خیلی بزرگ', size: 46 },
 ];
 
 export const LiveCaptionScreen: React.FC = () => {
@@ -175,7 +183,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
   onUpdateSettings,
 }) => {
   const colors = useThemeColors();
-  const insets = useSafeAreaInsets();
+  const safe = useSafePadding();
 
   const [segments, setSegments] = React.useState<CaptionSegment[]>([]);
   const [partialText, setPartialText] = React.useState('');
@@ -204,8 +212,6 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
   const [quickStyleOpen, setQuickStyleOpen] = React.useState(false);
 
   // Sheets
-  const [replyModalVisible, setReplyModalVisible] = React.useState(false);
-  const [replyInitialText, setReplyInitialText] = React.useState('');
   const [audioModalVisible, setAudioModalVisible] = React.useState(false);
   const [historyModalVisible, setHistoryModalVisible] = React.useState(false);
   const [settingsModalVisible, setSettingsModalVisible] = React.useState(false);
@@ -300,24 +306,29 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
   const refreshModelAvailability = React.useCallback(async () => {
     setIsCheckingModel(true);
     setModelError(null);
-    const status = await checkModelAvailability(activeModelSpec);
-    if (status.ready) {
-      setModelReady(true);
-      setModelSource(status.source);
-      setModelPathConfig(status.config);
-    } else {
+    try {
+      const status = await checkModelAvailability(activeModelSpec);
+      if (status.ready) {
+        setModelReady(true);
+        setModelSource(status.source);
+        setModelPathConfig(status.config);
+      } else {
+        setModelReady(false);
+        setModelSource(null);
+        setModelPathConfig(null);
+      }
+    } catch {
       setModelReady(false);
       setModelSource(null);
       setModelPathConfig(null);
+    } finally {
+      setIsCheckingModel(false);
     }
-    setIsCheckingModel(false);
   }, [activeModelSpec]);
 
   React.useEffect(() => {
-    if (settingsLoaded) {
-      void refreshModelAvailability();
-    }
-  }, [settingsLoaded, refreshModelAvailability]);
+    void refreshModelAvailability();
+  }, [refreshModelAvailability]);
 
   // Receive Android Share Sheet voice notes (Telegram / WhatsApp)
   React.useEffect(() => {
@@ -550,6 +561,14 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
     showToast('صفحه پاک شد');
   };
 
+  const handleStartNewConversation = () => {
+    triggerActionHaptic();
+    setSegments([]);
+    setPartialText('');
+    currentSessionIdRef.current = `session_${Date.now()}`;
+    void handleStartListening();
+  };
+
   const handleToggleBookmark = (segmentId: string) => {
     triggerSelectionHaptic();
     setSegments((prev) =>
@@ -635,15 +654,21 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
           variant: 'warning' as const,
           dotColor: colors.warning,
         }
-      : {
-          label: 'آفلاین',
-          variant: 'default' as const,
-          dotColor: colors.success,
-        };
+      : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+    <View
+      className="flex-1 bg-background"
+      style={{ paddingTop: safe.top }}
+    >
       <StatusBar style={colors.statusBarStyle} />
+
+      {/* Soft Karo radial ambient lighting behind the canvas */}
+      <AmbientBackdrop
+        isListening={isListening}
+        audioLevel={audioMetrics.level}
+        reducedMotion={settings.reducedMotion}
+      />
 
       {/* Screen-border flash overlay for Name/Keyword alerts */}
       <Animated.View
@@ -659,54 +684,53 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
         ]}
       />
 
-      {/* Karo Top Bar: Editorial Title + Status Pill + Circular Surface-2 Action Icons */}
-      <View className={cn('flex-row items-center justify-between px-5 pb-3 pt-2', CONTENT)}>
+      {/* Karo Top Bar: Editorial Title + Status Pill + Spacious Labeled Controls */}
+      <View
+        className={cn(
+          'flex-row items-center justify-between px-5 pb-3 pt-3',
+          CONTENT,
+        )}
+      >
         <View className="flex-row items-center gap-2.5">
+          <NavaMark size={26} color="#E59A1A" />
           <Text variant="h2">نوا</Text>
-          <Badge variant={statusMeta.variant} className="px-2.5 py-1">
-            <View
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: statusMeta.dotColor }}
-            />
-            <Text>{statusMeta.label}</Text>
-          </Badge>
+          {statusMeta ? (
+            <Badge variant={statusMeta.variant} className="px-2.5 py-1">
+              <View
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: statusMeta.dotColor }}
+              />
+              <Text>{statusMeta.label}</Text>
+            </Badge>
+          ) : null}
         </View>
 
         <View className="flex-row items-center gap-2">
           {hasContent ? (
-            <HeaderIconButton
-              icon={Trash2}
-              label="پاک کردن صفحه زیرنویس"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="پاک کردن صفحه زیرنویس"
               onPress={handleClearLive}
-            />
+              className="h-11 flex-row items-center gap-1.5 rounded-full bg-surface-2 px-3.5 active:bg-surface-3"
+            >
+              <Trash2 size={18} color={colors.foreground} strokeWidth={1.9} />
+              <Text className="text-xs font-medium">پاک</Text>
+            </Pressable>
           ) : null}
 
-          <HeaderIconButton
-            icon={FileAudio}
-            label="تبدیل ویس و فایل صوتی"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="تنظیمات و دسترس‌پذیری"
             onPress={() => {
-              setQuickStyleOpen(false);
-              setAudioModalVisible(true);
-            }}
-          />
-
-          <HeaderIconButton
-            icon={History}
-            label="تاریخچه گفتگوها"
-            onPress={() => {
-              setQuickStyleOpen(false);
-              setHistoryModalVisible(true);
-            }}
-          />
-
-          <HeaderIconButton
-            icon={SlidersHorizontal}
-            label="تنظیمات و دسترس‌پذیری"
-            onPress={() => {
+              void Haptics.selectionAsync();
               setQuickStyleOpen(false);
               setSettingsModalVisible(true);
             }}
-          />
+            className="h-11 flex-row items-center gap-2 rounded-full bg-surface-2 px-4 active:bg-surface-3"
+          >
+            <Settings size={19} color={colors.foreground} strokeWidth={1.9} />
+            <Text className="text-sm font-medium">تنظیمات</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -767,15 +791,20 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
         />
       ) : null}
 
-      {/* Hero Live Captions Canvas */}
+      {/* Hero Live Captions Canvas (or Big Centered Start Circle when empty) */}
       <CaptionView
         segments={segments}
         partialText={partialText}
         isListening={isListening}
+        isStartingEngine={isStartingEngine}
+        modelReady={modelReady}
         fontSize={settings.fontSize}
         lineSpacing={settings.lineSpacing}
         keywords={settings.keywords}
         reducedMotion={settings.reducedMotion}
+        onToggleListening={
+          isListening ? handleStopListening : handleStartListening
+        }
         onToggleBookmark={handleToggleBookmark}
         onCopySegment={handleCopySegment}
       />
@@ -790,227 +819,272 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
         </View>
       ) : null}
 
-      {/* Karo Docked Bottom Control Bar (rounded-t-[28px] surface matching Karo's TabBar) */}
+      {/* Karo Docked Bottom Control Surface: Inline Live Display Drawer OR Primary CTA + 4-Item Action Bar */}
       <View
-        className="rounded-t-[28px] border-x border-t border-border bg-card px-4 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        className="rounded-t-[28px] border-x border-t border-border bg-card px-4 pt-3.5"
+        style={{ paddingBottom: safe.bottom }}
       >
-        <View className={cn('flex-row items-center gap-2.5', CONTENT)}>
-          {/* Quick Display Sheet Trigger */}
-          <Pressable
-            onPress={() => {
-              void Haptics.selectionAsync();
-              setQuickStyleOpen(true);
-            }}
-            className="h-14 w-[70px] items-center justify-center gap-1 rounded-xl bg-surface-2 active:bg-surface-3"
-            accessibilityRole="button"
-            accessibilityLabel="تنظیم سریع اندازه متن و تم"
-          >
-            <Type size={19} color={colors.foreground} strokeWidth={1.9} />
-            <Text className="text-[11px] font-medium text-muted-foreground">
-              نمایش
-            </Text>
-          </Pressable>
+        <View className={cn('gap-3', CONTENT)}>
+          {quickStyleOpen ? (
+            /* Live Inline Quick Display Panel — captions stay 100% visible & live above */
+            <View className="gap-3.5 pb-1">
+              {/* Header row: title + 1-tap theme pill + close */}
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="text-sm font-bold">نمایش زیرنویس</Text>
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      onUpdateSettings({
+                        theme:
+                          settings.theme === 'oled' ? 'warm-daylight' : 'oled',
+                      });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="تغییر تم تاریک و روشن"
+                    className="h-9 flex-row items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 active:bg-surface-3"
+                  >
+                    {settings.theme === 'oled' ? (
+                      <Moon size={14} color={colors.foreground} strokeWidth={2} />
+                    ) : (
+                      <Sun size={14} color={colors.foreground} strokeWidth={2} />
+                    )}
+                    <Text className="text-xs font-semibold">
+                      {settings.theme === 'oled' ? 'تاریک' : 'روشن'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setQuickStyleOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="بستن تنظیم نمایش"
+                    className="h-9 w-9 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
+                  >
+                    <X size={16} color={colors.foreground} strokeWidth={2} />
+                  </Pressable>
+                </View>
+              </View>
 
-          {/* Primary Mic CTA */}
-          <Pressable
-            onPress={isListening ? handleStopListening : handleStartListening}
-            disabled={isStartingEngine || (!modelReady && !isListening)}
-            className={cn(
-              'h-14 flex-1 flex-row items-center justify-center gap-2.5 rounded-xl px-5 active:opacity-85 disabled:opacity-50',
-              isListening
-                ? 'bg-destructive'
-                : modelReady
-                  ? 'bg-primary'
-                  : 'bg-surface-2',
-            )}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isListening ? 'توقف شنیدن زنده' : 'شروع شنیدن زنده'
-            }
-          >
-            {isStartingEngine ? (
-              <ActivityIndicator
-                size="small"
-                color={colors.primaryForeground}
-              />
-            ) : isListening ? (
-              <Square size={18} color="#FFFFFF" fill="#FFFFFF" />
+              {/* Mini live preview only when the caption canvas above is empty */}
+              {segments.length === 0 && !partialText ? (
+                <View className="rounded-xl border border-border bg-background px-3.5 py-2.5">
+                  <RNText
+                    numberOfLines={2}
+                    style={{
+                      width: '100%',
+                      fontFamily: 'IRANYekanX',
+                      fontWeight: '500',
+                      color: colors.foreground,
+                      fontSize: Math.min(34, settings.fontSize),
+                      lineHeight: Math.round(
+                        Math.min(34, settings.fontSize) *
+                          LINE_SPACING_MULTIPLIER[settings.lineSpacing],
+                      ),
+                      textAlign: 'left',
+                    }}
+                  >
+                    سلام، نوبت شما شماره دوازده است.
+                  </RNText>
+                </View>
+              ) : null}
+
+              {/* Font size: 4 one-tap presets + fine stepper */}
+              <View className="gap-2">
+                <View className="flex-row items-center justify-between">
+                  <Text variant="caption" className="font-medium">
+                    اندازه متن
+                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    <Pressable
+                      onPress={() => adjustFontSize(-2)}
+                      hitSlop={6}
+                      className="h-8 w-8 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
+                      accessibilityRole="button"
+                      accessibilityLabel="کوچک‌تر کردن متن"
+                    >
+                      <Minus size={15} color={colors.foreground} strokeWidth={2.2} />
+                    </Pressable>
+                    <Text className="min-w-7 text-center text-sm font-bold">
+                      {toPersianDigits(settings.fontSize)}
+                    </Text>
+                    <Pressable
+                      onPress={() => adjustFontSize(2)}
+                      hitSlop={6}
+                      className="h-8 w-8 items-center justify-center rounded-full bg-primary active:opacity-80"
+                      accessibilityRole="button"
+                      accessibilityLabel="بزرگ‌تر کردن متن"
+                    >
+                      <Plus
+                        size={15}
+                        color={colors.primaryForeground}
+                        strokeWidth={2.2}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+
+                <View className="flex-row gap-1.5">
+                  {FONT_SIZE_PRESETS.map((preset) => {
+                    const selected = settings.fontSize === preset.size;
+                    return (
+                      <Pressable
+                        key={preset.size}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          onUpdateSettings({ fontSize: preset.size });
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selected }}
+                        className={cn(
+                          'h-10 flex-1 items-center justify-center rounded-xl',
+                          selected
+                            ? 'bg-primary'
+                            : 'bg-surface-2 active:bg-surface-3',
+                        )}
+                      >
+                        <Text
+                          className={cn(
+                            'text-xs',
+                            selected
+                              ? 'font-bold text-primary-foreground'
+                              : 'font-medium text-foreground',
+                          )}
+                        >
+                          {preset.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Line spacing */}
+              <View className="gap-1.5">
+                <Text variant="caption" className="font-medium">
+                  فاصله خطوط
+                </Text>
+                <Segmented
+                  value={settings.lineSpacing}
+                  onChange={(lineSpacing) => onUpdateSettings({ lineSpacing })}
+                  segments={LINE_SPACING_SEGMENTS}
+                />
+              </View>
+
+              <View className="h-px bg-border/70" />
+            </View>
+          ) : hasContent ? (
+            isListening ? (
+              /* Full-width Stop control while actively listening with captions on screen */
+              <Pressable
+                onPress={handleStopListening}
+                disabled={isStartingEngine}
+                accessibilityRole="button"
+                accessibilityLabel="توقف شنیدن زنده"
+                className="h-12 w-full flex-row items-center justify-center gap-2 rounded-xl bg-destructive px-5 active:opacity-85 disabled:opacity-50"
+              >
+                <Square size={16} color="#FFFFFF" fill="#FFFFFF" />
+                <Text className="text-sm font-bold text-white">توقف شنیدن</Text>
+              </Pressable>
             ) : (
-              <Mic
-                size={21}
-                color={
-                  modelReady
-                    ? colors.primaryForeground
-                    : colors.mutedForeground
-                }
-                strokeWidth={2.1}
-              />
-            )}
-            <Text
-              className={cn(
-                'text-base font-bold',
-                isListening
-                  ? 'text-white'
-                  : modelReady
-                    ? 'text-primary-foreground'
-                    : 'text-muted-foreground',
-              )}
-              numberOfLines={1}
-            >
-              {isStartingEngine
-                ? 'در حال آماده‌سازی...'
-                : isListening
-                  ? 'توقف شنیدن'
-                  : 'شروع شنیدن'}
-            </Text>
-          </Pressable>
+              /* Stopped with captions on screen: Resume current conversation OR Start a brand-new one */
+              <View className="flex-row gap-2">
+                <Pressable
+                  onPress={handleStartListening}
+                  disabled={isStartingEngine || !modelReady}
+                  accessibilityRole="button"
+                  accessibilityLabel="ادامه شنیدن در همین گفتگو"
+                  className={cn(
+                    'h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl px-4 active:opacity-85 disabled:opacity-50',
+                    modelReady ? 'bg-primary' : 'bg-surface-2',
+                  )}
+                >
+                  {isStartingEngine ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.primaryForeground}
+                    />
+                  ) : (
+                    <Mic
+                      size={18}
+                      color={
+                        modelReady
+                          ? colors.primaryForeground
+                          : colors.mutedForeground
+                      }
+                      strokeWidth={2.1}
+                    />
+                  )}
+                  <Text
+                    className={cn(
+                      'text-sm font-bold',
+                      modelReady
+                        ? 'text-primary-foreground'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {isStartingEngine ? 'آماده‌سازی...' : 'ادامه شنیدن'}
+                  </Text>
+                </Pressable>
 
-          {/* Two-Way Fullscreen Reply Card Trigger */}
-          <Pressable
-            onPress={() => {
-              void Haptics.selectionAsync();
-              setQuickStyleOpen(false);
-              setReplyInitialText('');
-              setReplyModalVisible(true);
-            }}
-            className="h-14 w-[70px] items-center justify-center gap-1 rounded-xl bg-surface-2 active:bg-surface-3"
-            accessibilityRole="button"
-            accessibilityLabel="پاسخ نوشتاری و نمایش بزرگ برای طرف مقابل"
-          >
-            <MessageSquareText
-              size={19}
-              color={colors.foreground}
-              strokeWidth={1.9}
+                <Pressable
+                  onPress={handleStartNewConversation}
+                  disabled={isStartingEngine || !modelReady}
+                  accessibilityRole="button"
+                  accessibilityLabel="شروع گفتگوی جدید"
+                  className="h-12 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-4 active:bg-surface-3 disabled:opacity-50"
+                >
+                  <Plus
+                    size={18}
+                    color={colors.foreground}
+                    strokeWidth={2.1}
+                  />
+                  <Text className="text-sm font-semibold text-foreground">
+                    شروع جدید
+                  </Text>
+                </Pressable>
+              </View>
+            )
+          ) : null}
+
+          {/* Clean 3-item labeled Karo action row in easy one-hand thumb reach */}
+          <View className="flex-row gap-1.5">
+            <DockActionItem
+              icon={Type}
+              label="نمایش"
+              accessibilityLabel="تنظیم سریع اندازه متن و تم"
+              active={quickStyleOpen}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setQuickStyleOpen((prev) => !prev);
+              }}
             />
-            <Text className="text-[11px] font-medium text-muted-foreground">
-              پاسخ
-            </Text>
-          </Pressable>
+            <DockActionItem
+              icon={FileAudio}
+              label="تبدیل ویس"
+              accessibilityLabel="تبدیل ویس و فایل صوتی"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setQuickStyleOpen(false);
+                setAudioModalVisible(true);
+              }}
+            />
+            <DockActionItem
+              icon={History}
+              label="تاریخچه"
+              accessibilityLabel="تاریخچه گفتگوها"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setQuickStyleOpen(false);
+                setHistoryModalVisible(true);
+              }}
+            />
+          </View>
         </View>
       </View>
 
-      {/* Karo Drag-to-Dismiss Quick Display Bottom Sheet */}
-      <Sheet
-        open={quickStyleOpen}
-        onClose={() => setQuickStyleOpen(false)}
-        title="تنظیم سریع نمایش"
-      >
-        <View className="gap-5 pb-2">
-          {/* Font size stepper */}
-          <View className="flex-row items-center justify-between gap-3">
-            <View className="gap-0.5">
-              <Text className="text-sm font-semibold">اندازه متن زیرنویس</Text>
-              <Text variant="caption">تغییر لحظه‌ای بدون توقف شنیدن</Text>
-            </View>
-            <View className="flex-row items-center gap-3">
-              <Pressable
-                onPress={() => adjustFontSize(-3)}
-                className="h-10 w-10 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
-                accessibilityRole="button"
-                accessibilityLabel="کوچک‌تر کردن متن"
-              >
-                <Minus size={18} color={colors.foreground} strokeWidth={2} />
-              </Pressable>
-              <Text className="min-w-9 text-center text-lg font-bold">
-                {toPersianDigits(settings.fontSize)}
-              </Text>
-              <Pressable
-                onPress={() => adjustFontSize(3)}
-                className="h-10 w-10 items-center justify-center rounded-full bg-primary active:opacity-80"
-                accessibilityRole="button"
-                accessibilityLabel="بزرگ‌تر کردن متن"
-              >
-                <Plus
-                  size={18}
-                  color={colors.primaryForeground}
-                  strokeWidth={2.2}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Line spacing segmented */}
-          <View className="gap-2">
-            <Text variant="caption" className="font-medium">
-              فاصله خطوط
-            </Text>
-            <Segmented
-              value={settings.lineSpacing}
-              onChange={(lineSpacing) => onUpdateSettings({ lineSpacing })}
-              segments={LINE_SPACING_SEGMENTS}
-            />
-          </View>
-
-          {/* Theme swatches */}
-          <View className="gap-2">
-            <Text variant="caption" className="font-medium">
-              تم و کنتراست
-            </Text>
-            <View className="flex-row gap-2.5">
-              {THEME_LIST.map((t) => {
-                const selected = settings.theme === t.id;
-                return (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      onUpdateSettings({ theme: t.id });
-                    }}
-                    style={{
-                      backgroundColor: t.background,
-                      borderColor: selected ? colors.primary : t.border,
-                      borderWidth: selected ? 2 : 1,
-                    }}
-                    className="flex-1 gap-3 rounded-xl p-3"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                  >
-                    <View className="flex-row items-center justify-between">
-                      <View
-                        className="h-4 w-4 rounded-full"
-                        style={{ backgroundColor: t.primary }}
-                      />
-                      {selected ? (
-                        <View
-                          className="h-4 w-4 items-center justify-center rounded-full"
-                          style={{ backgroundColor: t.primary }}
-                        >
-                          <Check
-                            size={10}
-                            color={t.primaryForeground}
-                            strokeWidth={3}
-                          />
-                        </View>
-                      ) : null}
-                    </View>
-                    <RNText
-                      style={{
-                        fontFamily: 'IRANYekanX',
-                        fontWeight: '600',
-                        fontSize: 12.5,
-                        color: t.foreground,
-                        textAlign: 'left',
-                      }}
-                    >
-                      {t.shortNameFa}
-                    </RNText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      </Sheet>
-
       {/* Fullscreen Sheets */}
-      <ReplyCardModal
-        visible={replyModalVisible}
-        initialText={replyInitialText}
-        quickPhrases={settings.quickPhrases}
-        onClose={() => setReplyModalVisible(false)}
-      />
-
       <AudioTranscribeModal
         visible={audioModalVisible}
         fontSize={settings.fontSize}
@@ -1040,8 +1114,61 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
         modelSource={modelSource}
         onUpdateSettings={onUpdateSettings}
         onDeleteLocalModel={handleDeleteLocalModel}
+        onReplayOnboarding={() => {
+          setSettingsModalVisible(false);
+          onUpdateSettings({ onboardingCompleted: false });
+        }}
         onClose={() => setSettingsModalVisible(false)}
       />
-    </SafeAreaView>
+
+      <OnboardingModal
+        visible={settingsLoaded && !settings.onboardingCompleted}
+        settings={settings}
+        onUpdateSettings={onUpdateSettings}
+        onComplete={() => onUpdateSettings({ onboardingCompleted: true })}
+      />
+    </View>
   );
 };
+
+function DockActionItem({
+  icon: Icon,
+  label,
+  accessibilityLabel,
+  active,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  accessibilityLabel: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      className={cn(
+        'flex-1 items-center justify-center gap-1 rounded-xl py-2.5 active:bg-surface-3',
+        active ? 'bg-surface-2' : 'bg-transparent',
+      )}
+    >
+      <Icon
+        size={21}
+        color={active ? colors.primary : colors.foreground}
+        strokeWidth={1.9}
+      />
+      <Text
+        className={cn(
+          'text-xs font-medium',
+          active ? 'text-foreground' : 'text-muted-foreground',
+        )}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

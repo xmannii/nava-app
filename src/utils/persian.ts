@@ -108,18 +108,87 @@ export function formatPersianTime(timestamp: number): string {
   return toPersianDigits(`${hh}:${mm}`);
 }
 
-export function formatPersianDateTime(timestamp: number): string {
-  try {
-    const formatted = new Intl.DateTimeFormat('fa-IR', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(timestamp));
-    return formatted;
-  } catch {
-    return formatPersianTime(timestamp);
+const PERSIAN_MONTHS = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+] as const;
+
+/**
+ * Converts a Gregorian date (gy, gm: 1..12, gd: 1..31) to Solar Hijri (Jalali).
+ * Deterministic and dependency-free so Android Hermes always renders true Persian dates.
+ */
+export function gregorianToJalali(
+  gy: number,
+  gm: number,
+  gd: number
+): { jy: number; jm: number; jd: number } {
+  const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  let jy: number;
+  let gy2 = gy;
+  if (gy2 > 1600) {
+    jy = 979;
+    gy2 -= 1600;
+  } else {
+    jy = 0;
+    gy2 -= 621;
   }
+  const gy3 = gm > 2 ? gy2 + 1 : gy2;
+  let days =
+    365 * gy2 +
+    Math.floor((gy3 + 3) / 4) -
+    Math.floor((gy3 + 99) / 100) +
+    Math.floor((gy3 + 399) / 400) -
+    80 +
+    gd +
+    gdm[gm - 1];
+  jy += 33 * Math.floor(days / 12053);
+  days %= 12053;
+  jy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) {
+    jy += Math.floor((days - 1) / 365);
+    days = (days - 1) % 365;
+  }
+  const jm =
+    days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+  const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+  return { jy, jm, jd };
+}
+
+export function formatPersianDate(timestamp: number): string {
+  const d = new Date(timestamp);
+  const { jy, jm, jd } = gregorianToJalali(
+    d.getFullYear(),
+    d.getMonth() + 1,
+    d.getDate()
+  );
+  const now = new Date();
+  const currentJalali = gregorianToJalali(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    now.getDate()
+  );
+  const monthName = PERSIAN_MONTHS[jm - 1] ?? '';
+  if (jy !== currentJalali.jy) {
+    return `${toPersianDigits(jd)} ${monthName} ${toPersianDigits(jy)}`;
+  }
+  return `${toPersianDigits(jd)} ${monthName}`;
+}
+
+export function formatPersianDateTime(timestamp: number): string {
+  const datePart = formatPersianDate(timestamp);
+  const timePart = formatPersianTime(timestamp);
+  return `${datePart}، ${timePart}`;
 }
 
 export function formatBytesFa(bytes: number): string {

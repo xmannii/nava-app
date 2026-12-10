@@ -156,7 +156,7 @@ type FullSheetProps = {
 
 /**
  * Edge-to-edge full-screen overlay rendered through <PortalHost /> with smooth vertical slide.
- * Inherits NativeWind theme + high-contrast CSS vars without RN <Modal>'s Android window gap.
+ * Inherits NativeWind theme CSS vars without RN <Modal>'s Android window gap.
  */
 function FullSheet({ open, onClose, children }: FullSheetProps) {
   const name = React.useId();

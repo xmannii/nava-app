@@ -22,7 +22,7 @@ export function ScreenHeader({
 }: ScreenHeaderProps) {
   const colors = useThemeColors();
   return (
-    <View className="flex-row items-center gap-3 px-5 pb-3 pt-2">
+    <View className="flex-row items-center gap-3 px-5 pb-3 pt-3">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="بازگشت"
@@ -31,9 +31,9 @@ export function ScreenHeader({
           void Haptics.selectionAsync();
           onBack();
         }}
-        className="h-10 w-10 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
+        className="h-11 w-11 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
       >
-        <ChevronRight size={22} color={colors.foreground} strokeWidth={2} />
+        <ChevronRight size={22} color={colors.foreground} strokeWidth={2.1} />
       </Pressable>
 
       <View className="flex-1 gap-0.5">
@@ -73,12 +73,12 @@ export function HeaderIconButton({
         void Haptics.selectionAsync();
         onPress();
       }}
-      className="h-10 w-10 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
+      className="h-11 w-11 items-center justify-center rounded-full bg-surface-2 active:bg-surface-3"
     >
       <Icon
-        size={19}
+        size={21}
         color={tone === 'destructive' ? colors.destructive : colors.foreground}
-        strokeWidth={1.85}
+        strokeWidth={1.9}
       />
     </Pressable>
   );

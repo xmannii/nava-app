@@ -1,22 +1,21 @@
-import { useColorScheme } from 'nativewind';
+import { colorScheme } from 'nativewind';
 import * as React from 'react';
-import { View } from 'react-native';
+import { Platform, StatusBar as RNStatusBar, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ThemeId } from '@/types';
-import { HIGH_CONTRAST_VARS, THEME, type ThemeColors } from './theme';
+import { THEME, type ThemeColors } from './theme';
 
 type ThemeContextValue = {
   themeId: ThemeId;
   colors: ThemeColors;
   isDark: boolean;
-  isHighContrast: boolean;
 };
 
 const ThemeContext = React.createContext<ThemeContextValue>({
   themeId: 'oled',
   colors: THEME.oled,
   isDark: true,
-  isHighContrast: false,
 });
 
 export function NavaThemeProvider({
@@ -26,31 +25,24 @@ export function NavaThemeProvider({
   themeId: ThemeId;
   children: React.ReactNode;
 }) {
-  const { setColorScheme } = useColorScheme();
   const colors = THEME[themeId] ?? THEME.oled;
 
   React.useEffect(() => {
-    setColorScheme(colors.colorScheme);
-  }, [colors.colorScheme, setColorScheme]);
+    colorScheme.set(colors.colorScheme);
+  }, [colors.colorScheme]);
 
   const value = React.useMemo<ThemeContextValue>(
     () => ({
       themeId,
       colors,
       isDark: colors.colorScheme === 'dark',
-      isHighContrast: themeId === 'high-contrast-yellow',
     }),
     [themeId, colors],
   );
 
   return (
     <ThemeContext.Provider value={value}>
-      <View
-        className="flex-1 bg-background"
-        style={themeId === 'high-contrast-yellow' ? HIGH_CONTRAST_VARS : undefined}
-      >
-        {children}
-      </View>
+      <View className="flex-1 bg-background">{children}</View>
     </ThemeContext.Provider>
   );
 }
@@ -61,4 +53,18 @@ export function useThemeColors(): ThemeColors {
 
 export function useNavaTheme(): ThemeContextValue {
   return React.useContext(ThemeContext);
+}
+
+/**
+ * Reliable safe-area insets on Android edge-to-edge + Fabric, falling back to
+ * Android's native StatusBar.currentHeight so headers never collide with battery/clock.
+ */
+export function useSafePadding() {
+  const insets = useSafeAreaInsets();
+  const androidStatusBar =
+    Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) : 0;
+  return {
+    top: Math.max(insets.top, androidStatusBar),
+    bottom: Math.max(insets.bottom, 12),
+  };
 }

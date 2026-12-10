@@ -15,7 +15,6 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,7 +24,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { FullSheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { CONTENT } from '@/lib/theme';
-import { useThemeColors } from '@/lib/theme-context';
+import { useSafePadding, useThemeColors } from '@/lib/theme-context';
 import { cn } from '@/lib/utils';
 import type { SharedAudioIntent } from '@/types';
 import { triggerActionHaptic, triggerSuccessHaptic } from '@/utils/haptics';
@@ -55,6 +54,7 @@ export const AudioTranscribeModal: React.FC<Props> = ({
   onClose,
 }) => {
   const colors = useThemeColors();
+  const safe = useSafePadding();
   const [fileName, setFileName] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
@@ -145,7 +145,10 @@ export const AudioTranscribeModal: React.FC<Props> = ({
 
   return (
     <FullSheet open={visible} onClose={onClose}>
-      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+      <View
+        className="flex-1 bg-background"
+        style={{ paddingTop: safe.top, paddingBottom: safe.bottom }}
+      >
         <ScreenHeader
           title="تبدیل ویس به متن"
           subtitle="آفلاین · پشتیبانی از پیام‌های صوتی تلگرام و واتساپ"
@@ -264,7 +267,7 @@ export const AudioTranscribeModal: React.FC<Props> = ({
             </View>
           ) : null}
         </View>
-      </SafeAreaView>
+      </View>
     </FullSheet>
   );
 };
