@@ -219,7 +219,7 @@ export const AudioTranscribeModal: React.FC<Props> = ({
                 selectable
                 style={{
                   width: '100%',
-                  fontFamily: 'IRANYekanX',
+                  fontFamily: 'Dastkhat',
                   fontWeight: '400',
                   fontSize: displaySize,
                   lineHeight: Math.round(displaySize * 1.65),

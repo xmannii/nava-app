@@ -83,7 +83,7 @@ export const CaptionView: React.FC<Props> = ({
         selectable
         style={{
           width: '100%',
-          fontFamily: 'IRANYekanX',
+          fontFamily: 'Dastkhat',
           fontWeight: isTentative ? '400' : '500',
           fontSize,
           lineHeight,
@@ -98,7 +98,7 @@ export const CaptionView: React.FC<Props> = ({
               style={{
                 backgroundColor: colors.keywordBg,
                 color: colors.keywordFg,
-                fontFamily: 'IRANYekanX',
+                fontFamily: 'Dastkhat',
                 fontWeight: '700',
               }}
             >

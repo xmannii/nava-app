@@ -6,7 +6,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['IRANYekanX'],
+        sans: ['Dastkhat'],
       },
       colors: {
         border: 'hsl(var(--border))',

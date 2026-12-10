@@ -234,7 +234,7 @@ export const SettingsModal: React.FC<Props> = ({
                           </View>
                           <RNText
                             style={{
-                              fontFamily: 'IRANYekanX',
+                              fontFamily: 'Dastkhat',
                               fontWeight: '600',
                               fontSize: 13,
                               color: t.foreground,
@@ -300,7 +300,7 @@ export const SettingsModal: React.FC<Props> = ({
                       <RNText
                         style={{
                           width: '100%',
-                          fontFamily: 'IRANYekanX',
+                          fontFamily: 'Dastkhat',
                           fontWeight: '500',
                           color: colors.foreground,
                           fontSize: Math.min(34, settings.fontSize),
@@ -364,7 +364,7 @@ export const SettingsModal: React.FC<Props> = ({
                           >
                             <RNText
                               style={{
-                                fontFamily: 'IRANYekanX',
+                                fontFamily: 'Dastkhat',
                                 fontWeight: '600',
                                 fontSize: 13,
                                 color: colors.keywordFg,

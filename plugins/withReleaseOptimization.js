@@ -2,12 +2,15 @@ const { withDangerousMod } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
-const PROGUARD_MARKER = '# Nava sherpa-onnx & JNI keep rules';
+const PROGUARD_MARKER = '# Nava sherpa-onnx & AndroidX keep rules';
 const PROGUARD_RULES = `
 ${PROGUARD_MARKER}
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep class com.sherpaonnx.** { *; }
 -keep class ir.nimruz.nava.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.work.** { *; }
+-keep class androidx.startup.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
 `;
 

@@ -46,30 +46,30 @@
           "android": {
             "fonts": [
               {
-                "fontFamily": "IRANYekanX",
+                "fontFamily": "Dastkhat",
                 "fontDefinitions": [
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-Light.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-Light.ttf",
                     "weight": 300
                   },
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-Regular.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-Regular.ttf",
                     "weight": 400
                   },
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-Medium.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-Medium.ttf",
                     "weight": 500
                   },
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-DemiBold.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-SemiBold.ttf",
                     "weight": 600
                   },
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-Bold.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-Bold.ttf",
                     "weight": 700
                   },
                   {
-                    "path": "./assets/fonts/IRANYekanXFaNum-ExtraBold.ttf",
+                    "path": "./assets/fonts/DastkhatFaNum-ExtraBold.ttf",
                     "weight": 800
                   }
                 ]
@@ -78,12 +78,12 @@
           },
           "ios": {
             "fonts": [
-              "./assets/fonts/IRANYekanXFaNum-Light.ttf",
-              "./assets/fonts/IRANYekanXFaNum-Regular.ttf",
-              "./assets/fonts/IRANYekanXFaNum-Medium.ttf",
-              "./assets/fonts/IRANYekanXFaNum-DemiBold.ttf",
-              "./assets/fonts/IRANYekanXFaNum-Bold.ttf",
-              "./assets/fonts/IRANYekanXFaNum-ExtraBold.ttf"
+              "./assets/fonts/DastkhatFaNum-Light.ttf",
+              "./assets/fonts/DastkhatFaNum-Regular.ttf",
+              "./assets/fonts/DastkhatFaNum-Medium.ttf",
+              "./assets/fonts/DastkhatFaNum-SemiBold.ttf",
+              "./assets/fonts/DastkhatFaNum-Bold.ttf",
+              "./assets/fonts/DastkhatFaNum-ExtraBold.ttf"
             ]
           }
         }

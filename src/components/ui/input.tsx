@@ -102,7 +102,7 @@ function Input({
 }
 
 const styles = StyleSheet.create({
-  font: { fontFamily: 'IRANYekanX', fontWeight: '400' },
+  font: { fontFamily: 'Dastkhat', fontWeight: '400' },
 });
 
 export { Input };

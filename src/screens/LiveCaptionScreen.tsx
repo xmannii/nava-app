@@ -752,7 +752,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
           <RNText
             style={{
               flex: 1,
-              fontFamily: 'IRANYekanX',
+              fontFamily: 'Dastkhat',
               fontWeight: '700',
               fontSize: 13.5,
               color: colors.keywordFg,
@@ -874,7 +874,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
                     numberOfLines={2}
                     style={{
                       width: '100%',
-                      fontFamily: 'IRANYekanX',
+                      fontFamily: 'Dastkhat',
                       fontWeight: '500',
                       color: colors.foreground,
                       fontSize: Math.min(34, settings.fontSize),
