@@ -14,6 +14,7 @@ import {
   Mic,
   Minus,
   Moon,
+  PictureInPicture2,
   Plus,
   Settings,
   Square,
@@ -35,6 +36,15 @@ import {
 import type { ModelPathConfig } from 'react-native-sherpa-onnx';
 
 import {
+  getLiveCaptionCapabilities,
+  startBackgroundMicCaption,
+  startInternalAudioCaption,
+  stopBackgroundCaptionService,
+  subscribeToBackgroundCaptions,
+  syncBackgroundCaptionConfig,
+  type BackgroundCaptionMode,
+} from '@/asr/liveCaptionService';
+import {
   checkModelAvailability,
   deleteDownloadedModel,
   downloadModel,
@@ -45,11 +55,15 @@ import {
   getInitialSharedAudio,
   subscribeToSharedAudio,
 } from '@/asr/shareIntent';
-import { NavaAsrController } from '@/asr/streamingEngine';
+import {
+  NavaAsrController,
+  requestMicrophonePermission,
+} from '@/asr/streamingEngine';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AudioLevelMeter } from '@/components/AudioLevelMeter';
 import { AudioTranscribeModal } from '@/components/AudioTranscribeModal';
 import { CaptionView } from '@/components/CaptionView';
+import { FloatingModeModal } from '@/components/FloatingModeModal';
 import { HistoryModal } from '@/components/HistoryModal';
 import { ModelSetupBanner } from '@/components/ModelSetupBanner';
 import { NavaMark } from '@/components/NavaMark';
@@ -211,7 +225,15 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
   const [quickStyleOpen, setQuickStyleOpen] = React.useState(false);
 
+  // Background / Floating Overlay Service state
+  const [bgState, setBgState] = React.useState<{
+    running: boolean;
+    mode: BackgroundCaptionMode;
+    overlayVisible: boolean;
+  }>({ running: false, mode: 'idle', overlayVisible: false });
+
   // Sheets
+  const [floatingModalVisible, setFloatingModalVisible] = React.useState(false);
   const [audioModalVisible, setAudioModalVisible] = React.useState(false);
   const [historyModalVisible, setHistoryModalVisible] = React.useState(false);
   const [settingsModalVisible, setSettingsModalVisible] = React.useState(false);
@@ -421,6 +443,9 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
     setIsStartingEngine(true);
 
     try {
+      if (bgState.running) {
+        await stopBackgroundCaptionService();
+      }
       const controller = getController();
       await controller.ensureLoaded(
         activeModelSpec,
@@ -469,6 +494,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
   }, [
     activeModelSpec,
     appendFinalSegment,
+    bgState.running,
     isListening,
     isStartingEngine,
     modelPathConfig,
@@ -487,6 +513,110 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
     setPartialText('');
     setAudioMetrics(INITIAL_METRICS);
   }, [appendFinalSegment, isListening]);
+
+  // Sync user settings (keywords, overlay size, decoding mode, vibration) to native Foreground Service
+  React.useEffect(() => {
+    if (!settingsLoaded) return;
+    void syncBackgroundCaptionConfig(settings);
+  }, [
+    settingsLoaded,
+    settings.keywords,
+    settings.fontSize,
+    settings.decodingMethod,
+    settings.keywordVibration,
+  ]);
+
+  // Subscribe to native background/floating caption service events & hydrate initial running state
+  React.useEffect(() => {
+    let mounted = true;
+    void getLiveCaptionCapabilities().then((caps) => {
+      if (!mounted) return;
+      setBgState({
+        running: caps.running,
+        mode: caps.mode,
+        overlayVisible: caps.overlayVisible,
+      });
+    });
+
+    const unsub = subscribeToBackgroundCaptions((ev) => {
+      if (ev.type === 'state') {
+        setBgState({
+          running: ev.running,
+          mode: ev.mode,
+          overlayVisible: ev.overlayVisible,
+        });
+        if (!ev.running) {
+          setPartialText('');
+        }
+      } else if (ev.type === 'partial') {
+        setPartialText(ev.text);
+      } else if (ev.type === 'final') {
+        appendFinalSegment(ev.text, ev.isNewTurn);
+      } else if (ev.type === 'keyword') {
+        triggerKeywordAlert(ev.keyword);
+      } else if (ev.type === 'error') {
+        setRuntimeError(ev.message);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, [appendFinalSegment, triggerKeywordAlert]);
+
+  const handleStartBackgroundMic = React.useCallback(
+    async (showOverlay: boolean) => {
+      const granted = await requestMicrophonePermission();
+      if (!granted) {
+        setRuntimeError('دسترسی میکروفون داده نشد.');
+        return;
+      }
+      if (isListening) {
+        await handleStopListening();
+      }
+      await syncBackgroundCaptionConfig(settingsRef.current);
+      const started = await startBackgroundMicCaption(showOverlay);
+      if (started) {
+        triggerActionHaptic();
+        showToast(
+          showOverlay
+            ? 'پنجره شناور (میکروفون) فعال شد'
+            : 'شنیدن در پس‌زمینه فعال شد',
+        );
+      }
+    },
+    [handleStopListening, isListening, showToast],
+  );
+
+  const handleStartInternalAudio = React.useCallback(
+    async (showOverlay: boolean) => {
+      if (isListening) {
+        await handleStopListening();
+      }
+      await syncBackgroundCaptionConfig(settingsRef.current);
+      try {
+        const started = await startInternalAudioCaption(showOverlay);
+        if (started) {
+          triggerActionHaptic();
+          showToast('زیرنویس صدای داخلی گوشی فعال شد');
+        }
+      } catch (err) {
+        setRuntimeError(
+          err instanceof Error
+            ? err.message
+            : 'شروع ضبط صدای داخلی انجام نشد.',
+        );
+      }
+    },
+    [handleStopListening, isListening, showToast],
+  );
+
+  const handleStopBackground = React.useCallback(async () => {
+    triggerActionHaptic();
+    await stopBackgroundCaptionService();
+    showToast('حالت پس‌زمینه متوقف شد');
+  }, [showToast]);
 
   // Auto-start if user enabled it
   const autoStartAttemptedRef = React.useRef(false);
@@ -762,6 +892,37 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
             کلمه کلیدی شنیده شد: «{keywordAlert.keyword}» ·{' '}
             {formatPersianTime(keywordAlert.timestamp)}
           </RNText>
+        </View>
+      ) : null}
+
+      {/* Active Background / Floating Service Banner */}
+      {bgState.running ? (
+        <View className="mx-5 mb-2 flex-row items-center justify-between gap-2.5 rounded-xl border border-primary/40 bg-hero px-3.5 py-2.5">
+          <Pressable
+            onPress={() => setFloatingModalVisible(true)}
+            className="flex-1 flex-row items-center gap-2"
+          >
+            <View
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: '#E59A1A' }}
+            />
+            <Text className="flex-1 text-xs font-bold text-hero-foreground">
+              {bgState.mode === 'internal'
+                ? 'زیرنویس صدای داخلی گوشی فعال است'
+                : bgState.overlayVisible
+                  ? 'پنجره شناور (میکروفون) فعال است'
+                  : 'شنیدن پس‌زمینه فعال است'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void handleStopBackground()}
+            accessibilityRole="button"
+            accessibilityLabel="توقف حالت پس‌زمینه"
+            className="h-8 flex-row items-center gap-1 rounded-full bg-destructive px-3 active:opacity-80"
+          >
+            <Square size={11} color="#FFFFFF" fill="#FFFFFF" />
+            <Text className="text-xs font-bold text-white">توقف</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -1048,7 +1209,7 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
             )
           ) : null}
 
-          {/* Clean 3-item labeled Karo action row in easy one-hand thumb reach */}
+          {/* Clean 4-item labeled Karo action row in easy one-hand thumb reach */}
           <View className="flex-row gap-1.5">
             <DockActionItem
               icon={Type}
@@ -1058,6 +1219,17 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
               onPress={() => {
                 void Haptics.selectionAsync();
                 setQuickStyleOpen((prev) => !prev);
+              }}
+            />
+            <DockActionItem
+              icon={PictureInPicture2}
+              label="شناور"
+              accessibilityLabel="پنجره شناور، پس‌زمینه و صدای داخلی گوشی"
+              active={bgState.running}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setQuickStyleOpen(false);
+                setFloatingModalVisible(true);
               }}
             />
             <DockActionItem
@@ -1085,6 +1257,19 @@ const LiveCaptionWorkspace: React.FC<WorkspaceProps> = ({
       </View>
 
       {/* Fullscreen Sheets */}
+      <FloatingModeModal
+        visible={floatingModalVisible}
+        modelReady={modelReady}
+        bgRunning={bgState.running}
+        bgMode={bgState.mode}
+        bgOverlayVisible={bgState.overlayVisible}
+        onStartBackgroundMic={handleStartBackgroundMic}
+        onStartInternalAudio={handleStartInternalAudio}
+        onStopBackground={handleStopBackground}
+        onNotify={showToast}
+        onClose={() => setFloatingModalVisible(false)}
+      />
+
       <AudioTranscribeModal
         visible={audioModalVisible}
         fontSize={settings.fontSize}

@@ -2,7 +2,7 @@
   "expo": {
     "name": "نوا",
     "slug": "nava",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -102,6 +102,7 @@
       ],
       "./plugins/withBundledModels",
       "./plugins/withAudioShareIntent",
+      "./plugins/withLiveCaptionService",
       "./plugins/withReleaseOptimization"
     ]
   }
